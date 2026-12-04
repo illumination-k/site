@@ -5,8 +5,6 @@ const es: Dictionary = {
     subtitle: "Ingeniero de Software / Bioinformática",
     techBlog: "Tech Blog",
     techBlogSub: "Artículos técnicos",
-    paperStream: "Paper Stream",
-    paperStreamSub: "Notas de artículos",
     profile: "Perfil",
     oss: "OSS",
   },

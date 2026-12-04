@@ -86,18 +86,6 @@ const shared = vi.hoisted(() => {
     tags: ["rust", "go", "chrome extension"],
   };
 
-  const PAPERSTREAM_DUMP: Dump = {
-    posts: [
-      makePost("PS-JA", {
-        lang: "ja",
-        category: "paperstream",
-        updated_at: "2024-05-01",
-      }),
-    ],
-    categories: ["paperstream"],
-    tags: [],
-  };
-
   const defaultTags = ["archive", "draft"];
 
   const makeFakeService = (dump: Dump) => ({
@@ -123,15 +111,11 @@ const shared = vi.hoisted(() => {
     },
   });
 
-  return { TECHBLOG_DUMP, PAPERSTREAM_DUMP, makeFakeService };
+  return { TECHBLOG_DUMP, makeFakeService };
 });
 
 vi.mock("@/features/techblog/constant", () => ({
   blogService: shared.makeFakeService(shared.TECHBLOG_DUMP),
-}));
-
-vi.mock("@/features/paperStream/constants", () => ({
-  paperStreamService: shared.makeFakeService(shared.PAPERSTREAM_DUMP),
 }));
 
 // Import after vi.mock is set up.
@@ -163,14 +147,12 @@ describe("sitemap", () => {
     }
   });
 
-  it("includes the tag network page for every locale and prefix", async () => {
+  it("includes the tag network page for every locale", async () => {
     const entries = await sitemap();
     const urls = new Set(entries.map((e) => e.url));
 
     for (const locale of ["ja", "en", "es"]) {
-      for (const prefix of ["techblog", "paperstream"]) {
-        expect(urls.has(`${BASE}/${locale}/${prefix}/tag/network`)).toBe(true);
-      }
+      expect(urls.has(`${BASE}/${locale}/techblog/tag/network`)).toBe(true);
     }
   });
 
@@ -198,12 +180,6 @@ describe("sitemap", () => {
     // matching PagerFactory.createGenerateStaticParamsFn.
     expect(urls.has(`${BASE}/es/techblog/1`)).toBe(true);
     expect(urls.has(`${BASE}/es/techblog/2`)).toBe(false);
-
-    // paperStream has 1 ja post → 1 page, plus forced pages for en/es.
-    expect(urls.has(`${BASE}/ja/paperstream/1`)).toBe(true);
-    expect(urls.has(`${BASE}/en/paperstream/1`)).toBe(true);
-    expect(urls.has(`${BASE}/es/paperstream/1`)).toBe(true);
-    expect(urls.has(`${BASE}/ja/paperstream/2`)).toBe(false);
   });
 
   it("lists each post only at the locale that owns its language", async () => {

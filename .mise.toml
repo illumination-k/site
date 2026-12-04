@@ -23,6 +23,6 @@ run = [
   "dprint check",
   "actionlint",
   "ghalint run",
-  "zizmor --no-online-audits --min-severity=low .",
+  "zizmor --offline --min-severity=low .",
   "pnpm run lint",
 ]

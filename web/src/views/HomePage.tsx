@@ -3,7 +3,6 @@ import { css, cx } from "@/styled-system/css";
 import {
   BookOpenIcon,
   CodeBracketIcon,
-  DocumentTextIcon,
   UserIcon,
 } from "@heroicons/react/24/outline";
 
@@ -158,7 +157,7 @@ export default function Home({ locale, dict }: ViewProps) {
         <div
           className={css({
             display: "grid",
-            gridTemplateColumns: { base: "1fr", sm: "1fr 1fr" },
+            gridTemplateColumns: "1fr",
             gap: 4,
             w: "full",
             mt: 2,
@@ -212,57 +211,6 @@ export default function Home({ locale, dict }: ViewProps) {
                 })}
               >
                 {dict.home.techBlogSub}
-              </p>
-            </div>
-          </a>
-
-          <a
-            href={`/${locale}/paperstream/1`}
-            className={css({
-              display: "flex",
-              alignItems: "center",
-              gap: 4,
-              px: 6,
-              py: 5,
-              rounded: "xl",
-              bg: "bg.surface",
-              borderWidth: 1,
-              borderColor: "border.default",
-              transition: "all",
-              transitionDuration: "normal",
-              _hover: {
-                borderColor: "accent.primary",
-                transform: "translateY(-2px)",
-                shadow: "0 4px 20px rgba(14, 165, 233, 0.12)",
-              },
-            })}
-          >
-            <DocumentTextIcon
-              className={css({
-                h: 6,
-                w: 6,
-                color: "accent.primary",
-                flexShrink: 0,
-              })}
-            />
-            <div>
-              <span
-                className={css({
-                  fontWeight: "bold",
-                  fontSize: "lg",
-                  color: "text.primary",
-                })}
-              >
-                {dict.home.paperStream}
-              </span>
-              <p
-                className={css({
-                  color: "text.tertiary",
-                  fontSize: "xs",
-                  mt: 0.5,
-                })}
-              >
-                {dict.home.paperStreamSub}
               </p>
             </div>
           </a>

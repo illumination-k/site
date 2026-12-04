@@ -2,7 +2,6 @@ import fs from "node:fs";
 
 import yargs, { type ArgumentsCamelCase } from "yargs";
 import { hideBin } from "yargs/helpers";
-import { exportDatabase } from "./exportNotion";
 import generateFeed from "./feed";
 import { dumpSinglePost, getDumpPosts, writeDump } from "./io";
 import { lintPosts } from "./lint";
@@ -177,7 +176,7 @@ yargs(hideBin(process.argv))
       });
       yargs.positional("prefix", {
         type: "string",
-        describe: "URL prefix (techblog or paperstream)",
+        describe: "URL prefix (e.g. techblog)",
       });
       yargs.positional("fontDir", {
         type: "string",
@@ -321,35 +320,6 @@ yargs(hideBin(process.argv))
       const { writeFile } = await import("node:fs/promises");
       await writeFile(output, JSON.stringify(profile, null, 2));
       logger.info({ output }, "ORCID profile dump complete");
-    }),
-  )
-  .command(
-    "paper-stream",
-    "notion paper stream export",
-    (yargs) => {
-      yargs.positional("databaseId", {
-        type: "string",
-        describe: "database id",
-      });
-      yargs.positional("publicDir", { type: "string", describe: "public dir" });
-      yargs.positional("outputDir", { type: "string", describe: "output dir" });
-    },
-    guarded("paper-stream", async (argv) => {
-      await exportDatabase(
-        argv.databaseId as string,
-
-        (o) => {
-          // @ts-expect-error
-          if (o.properties.Status.select === null) {
-            return false;
-          }
-
-          // @ts-expect-error
-          return o.properties.Status.select.name === "Done";
-        },
-        argv.publicDir as string,
-        argv.outputDir as string,
-      );
     }),
   )
   .fail((msg, err) => {

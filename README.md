@@ -1,6 +1,6 @@
 # illumination-k.dev
 
-> Personal tech blog and paper-stream by [@illumination-k](https://github.com/illumination-k).
+> Personal tech blog by [@illumination-k](https://github.com/illumination-k).
 > Live at **<https://www.illumination-k.dev>**.
 
 A handcrafted publishing system: Markdown + MDX in, a statically-built
@@ -13,9 +13,6 @@ reproducible.
 - **Trilingual techblog.** Posts live under `posts/techblog/{ja,en,es}/…` and
   are routed through a single `[locale]` segment — the same site, three
   languages, one pipeline.
-- **paperStream.** A research reading-log synced from a Notion database
-  (filtered by `Status=Done`) via `pnpm cli paper-stream`, then rendered
-  alongside the techblog.
 - **Rich Markdown, not plain Markdown.** A small collection of directive-based
   embeds — `::gh`, `::gh-card`, `::gh-meta`, `::youtube`, `::doi`, `::isbn`,
   `::file`, plus `:::details` and `:::figure` containers — makes posts feel
@@ -59,7 +56,7 @@ reproducible.
 
 ```
 web/        Astro 7 site (static output, React islands)
-cli/        post-utils CLI (dump, dump-file, og, rss, template, migration, lint, orcid, paper-stream)
+cli/        post-utils CLI (dump, dump-file, og, rss, template, migration, lint, orcid)
 packages/
   common/       Shared Zod schemas & types
   md-plugins/   remark / rehype plugins + embed transformers
@@ -67,7 +64,6 @@ packages/
   settings/     Shared biome.json / tsconfig.base.json
 posts/
   techblog/{ja,en,es}/{category}/*.md
-  paperStream/                           Notion exports
   public/                                Image / OG source assets
 etc/cloudflare/bulk_redirects.csv
 ```
