@@ -1,11 +1,6 @@
-"use client";
-
 /* eslint-disable react-hooks/immutability -- force-directed simulation mutates ref-held node objects in place and drives itself via a recursive rAF callback */
 
-import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
-
-import type { Route } from "next";
 
 interface TagNode {
   tag: string;
@@ -52,7 +47,6 @@ export default function TagNetwork({ nodes, edges, prefix }: TagNetworkProps) {
   const offsetRef = useRef({ x: 0, y: 0 });
   const sizeRef = useRef({ width: 800, height: 600 });
   const [hovered, setHovered] = useState<string | null>(null);
-  const router = useRouter();
 
   const isDarkRef = useRef(false);
 
@@ -412,10 +406,10 @@ export default function TagNetwork({ nodes, edges, prefix }: TagNetworkProps) {
       const pos = getCanvasPos(e);
       const node = getNodeAt(pos.x, pos.y);
       if (node) {
-        router.push(`/${prefix}/tag/${node.tag}/1` as Route);
+        window.location.assign(`/${prefix}/tag/${node.tag}/1`);
       }
     },
-    [getCanvasPos, getNodeAt, router, prefix],
+    [getCanvasPos, getNodeAt, prefix],
   );
 
   return (

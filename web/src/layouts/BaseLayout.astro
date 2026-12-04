@@ -1,0 +1,102 @@
+---
+import "@/styles/globals.css";
+import "@/styles/fonts.css";
+
+import { css } from "@/styled-system/css";
+
+import FooterBase from "@/components/FooterBase.astro";
+import Nav from "@/components/Nav.astro";
+import SeoHead from "@/components/SeoHead.astro";
+import { type Locale, getDictionary } from "@/lib/i18n";
+import { type PageMetadata, withLayoutDefaults } from "@/lib/seo";
+
+interface Props {
+  locale: Locale;
+  metadata: PageMetadata;
+}
+
+const { locale, metadata } = Astro.props;
+const dict = await getDictionary(locale);
+
+const GA_TRACKING_ID = "G-5X44HTLX5D";
+const ADSENSE_PUBLISHER_ID = "ca-pub-3483824909024831";
+const isProd = import.meta.env.PROD;
+---
+
+<!doctype html>
+<!--
+  `lang` is emitted into the static HTML, so it also decides which Pagefind
+  language index a page lands in. Keep it tied to the route locale.
+-->
+<html lang={locale}>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="icon" href="/favicon.ico" />
+    <script is:inline>
+      (function () {
+        try {
+          const m = localStorage.getItem("color-mode");
+          if (m === "light" || m === "dark") {
+            document.documentElement.setAttribute("data-color-mode", m);
+          } else if (window.matchMedia("(prefers-color-scheme:dark)").matches) {
+            document.documentElement.setAttribute("data-color-mode", "dark");
+          } else {
+            document.documentElement.setAttribute("data-color-mode", "light");
+          }
+        } catch {
+          document.documentElement.setAttribute("data-color-mode", "light");
+        }
+      })();
+    </script>
+    <SeoHead
+      metadata={withLayoutDefaults(metadata, {
+        locale,
+        siteDescription: dict.meta.siteDescription,
+      })}
+    />
+    <slot name="head" />
+    {isProd && (
+      <>
+        <script
+          is:inline
+          async
+          crossorigin="anonymous"
+          src={`https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${ADSENSE_PUBLISHER_ID}`}
+        />
+        <script
+          is:inline
+          async
+          src={`https://www.googletagmanager.com/gtag/js?id=${GA_TRACKING_ID}`}
+        />
+        <script is:inline define:vars={{ GA_TRACKING_ID }}>
+          window.dataLayer = window.dataLayer || [];
+          function gtag() {
+            // gtag.js expects the Arguments object itself, not an array.
+            // eslint-disable-next-line prefer-rest-params
+            dataLayer.push(arguments);
+          }
+          gtag("js", new Date());
+          gtag("config", GA_TRACKING_ID);
+        </script>
+      </>
+    )}
+  </head>
+  <body
+    class={css({
+      bg: "bg.page",
+      color: "text.primary",
+      minH: "100vh",
+      display: "flex",
+      flexDirection: "column",
+    })}
+  >
+    <header>
+      <Nav locale={locale} />
+    </header>
+    <main class={css({ flex: 1 })}>
+      <slot />
+    </main>
+    <FooterBase locale={locale} />
+  </body>
+</html>

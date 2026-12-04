@@ -81,9 +81,15 @@ describe("DumpRepository", () => {
     expect(post.meta.lang).toBe("en");
   });
 
-  it("retrieve falls back to first candidate when lang does not match", async () => {
+  it("retrieve falls back to English when lang does not match", async () => {
     const repo = new DumpRepository(dumpPath);
     const post = await repo.retrieve(UUID_A, "es");
+    expect(post.meta.lang).toBe("en");
+  });
+
+  it("retrieve falls back to the only version when no English one exists", async () => {
+    const repo = new DumpRepository(dumpPath);
+    const post = await repo.retrieve(UUID_B, "es");
     expect(post.meta.lang).toBe("ja");
   });
 

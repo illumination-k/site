@@ -8,7 +8,7 @@
   "excludes": [
     "**/node_modules",
     "**/*-lock.json",
-    "**/.next",
+    "**/.astro",
     "**/dist",
     "**/dump",
     "web/src/**",

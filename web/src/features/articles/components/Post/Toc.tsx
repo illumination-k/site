@@ -1,11 +1,8 @@
-import Link from "next/link";
-
 import { css } from "@/styled-system/css";
 
 import { ChevronRightIcon } from "@heroicons/react/20/solid";
 import { ChevronUpIcon } from "@heroicons/react/24/outline";
 import type { Headings, PostMeta } from "common";
-import type { Route } from "next";
 
 interface Props {
   className?: string;
@@ -37,7 +34,7 @@ export default function Toc({ className, headings, meta, prefix }: Props) {
       <ul>
         {headings.map(({ value, depth }, i) => (
           <li className={css({ mt: 2 })} key={i}>
-            <Link
+            <a
               className={css({
                 display: "flex",
                 alignItems: "center",
@@ -47,7 +44,7 @@ export default function Toc({ className, headings, meta, prefix }: Props) {
                 transitionDuration: "fast",
                 _hover: { color: "accent.primary" },
               })}
-              href={`/${prefix}/post/${meta.uuid}#${i}` as Route}
+              href={`/${prefix}/post/${meta.uuid}#${i}`}
             >
               {depth === 3 ? (
                 <ChevronRightIcon
@@ -56,13 +53,13 @@ export default function Toc({ className, headings, meta, prefix }: Props) {
                 />
               ) : null}
               {value}
-            </Link>
+            </a>
           </li>
         ))}
       </ul>
 
-      <Link
-        href={`/${prefix}/post/${meta.uuid}` as Route}
+      <a
+        href={`/${prefix}/post/${meta.uuid}`}
         className={css({
           display: "flex",
           gap: 2,
@@ -76,7 +73,7 @@ export default function Toc({ className, headings, meta, prefix }: Props) {
       >
         <ChevronUpIcon className={iconClassName} />
         Page Top
-      </Link>
+      </a>
     </article>
   );
 }

@@ -1,8 +1,4 @@
-import Link from "next/link";
-
 import { css, cx } from "@/styled-system/css";
-
-import type { Route } from "next";
 
 interface TagProps {
   tag: string;
@@ -30,7 +26,7 @@ export default function Tag({ tag, prefix, className }: TagProps) {
         className,
       )}
     >
-      <Link href={`/${prefix}/tag/${tag}/1` as Route}>{tag}</Link>
+      <a href={`/${prefix}/tag/${tag}/1`}>{tag}</a>
     </span>
   );
 }

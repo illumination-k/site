@@ -1,0 +1,20 @@
+---
+import { profileRepository } from "@/features/profile/constants";
+import BaseLayout from "@/layouts/BaseLayout.astro";
+import { type Locale, getDictionary } from "@/lib/i18n";
+import { localeStaticPaths } from "@/lib/staticPaths";
+import ProfilePage, { generateMetadata } from "@/views/ProfilePage";
+
+export const getStaticPaths = localeStaticPaths;
+
+const locale = Astro.params.locale as Locale;
+const [metadata, dict, profile] = await Promise.all([
+  generateMetadata(locale),
+  getDictionary(locale),
+  profileRepository.get(),
+]);
+---
+
+<BaseLayout locale={locale} metadata={metadata}>
+  <ProfilePage locale={locale} dict={dict} profile={profile} />
+</BaseLayout>

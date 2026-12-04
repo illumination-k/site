@@ -1,0 +1,102 @@
+---
+import { css, cx } from "@/styled-system/css";
+
+import { HomeIcon } from "@heroicons/react/24/solid";
+
+import GithubIcon from "@/icons/GithubIcon";
+import { type Locale, getDictionary } from "@/lib/i18n";
+
+import LocaleSwitcher from "./LocaleSwitcher";
+import ThemeToggle from "./ThemeToggle";
+
+interface Props {
+  locale: Locale;
+}
+
+const { locale } = Astro.props;
+const dict = await getDictionary(locale);
+// With `build.format: "file"` the build-time URL ends in `.html`; links must
+// use the extensionless form the site is served at.
+const pathname = Astro.url.pathname.replace(/\.html$/, "");
+---
+
+<nav
+  class={css({
+    bg: "bg.surface",
+    display: "flex",
+    justifyContent: "space-between",
+    alignItems: "center",
+    px: 4,
+    py: 2,
+    borderBottomWidth: 1,
+    borderBottomColor: "border.default",
+    position: "sticky",
+    top: 0,
+    zIndex: 50,
+  })}
+>
+  <a href={`/${locale}`}>
+    <span
+      class={cx(
+        css({
+          fontSize: "3xl",
+          color: "accent.primary",
+          fontWeight: "black",
+          hideBelow: "md",
+        }),
+        "font-caveat",
+      )}
+    >
+      illumination-k.dev
+    </span>
+    <HomeIcon
+      aria-hidden="true"
+      className={css({
+        h: 6,
+        w: 6,
+        hideFrom: "md",
+        color: "text.primary",
+      })}
+    />
+  </a>
+
+  <div
+    class={css({
+      display: "flex",
+      gap: 5,
+      alignItems: "center",
+    })}
+  >
+    <a
+      href={`/${locale}/techblog/1`}
+      class={cx(
+        css({
+          color: "text.secondary",
+          fontSize: "xl",
+          transition: "colors",
+          transitionDuration: "fast",
+          _hover: { color: "accent.primary" },
+        }),
+        "font-caveat",
+      )}
+    >
+      {dict.nav.techBlog}
+    </a>
+
+    <a
+      href="https://www.github.com/illumination-k"
+      aria-label="github"
+      class={css({
+        color: "text.secondary",
+        transition: "colors",
+        transitionDuration: "fast",
+        _hover: { color: "accent.primary" },
+      })}
+    >
+      <GithubIcon aria-hidden="true" className={css({ h: 8, w: 8 })} />
+    </a>
+
+    <LocaleSwitcher client:idle currentLocale={locale} pathname={pathname} />
+    <ThemeToggle client:load />
+  </div>
+</nav>

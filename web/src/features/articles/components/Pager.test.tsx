@@ -1,6 +1,5 @@
 import { render, screen } from "@testing-library/react";
 import type { PostMeta } from "common";
-import type { Route } from "next";
 import { describe, expect, it } from "vitest";
 
 import Pager from "./Pager";
@@ -18,7 +17,7 @@ function meta(uuid: string, title: string): PostMeta {
   };
 }
 
-const linkGen = (page: number) => `/ja/techblog/${page}` as Route;
+const linkGen = (page: number) => `/ja/techblog/${page}`;
 
 function uuid(n: number): string {
   return `${n.toString(16).padStart(8, "0")}-0000-4000-8000-000000000000`;

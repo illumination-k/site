@@ -1,0 +1,33 @@
+---
+import { articleSections, sectionNames } from "@/features/articles/sections";
+import BaseLayout from "@/layouts/BaseLayout.astro";
+import type { Locale } from "@/lib/i18n";
+import { TagPagerFactory, TagPagerView } from "@/views/articles/tagFactory";
+
+export async function getStaticPaths() {
+  const perSection = await Promise.all(
+    sectionNames.map(async (section) => {
+      const factory = new TagPagerFactory(section, articleSections[section]);
+      const params = await factory.createGenerateStaticParamsFn()();
+      return params.map((p) => ({ params: { ...p, section } }));
+    }),
+  );
+  return perSection.flat();
+}
+
+const { section, ...params } = Astro.params as {
+  locale: Locale;
+  section: keyof typeof articleSections;
+  tag: string;
+  page: string;
+};
+const factory = new TagPagerFactory(section, articleSections[section]);
+const [metadata, props] = await Promise.all([
+  factory.createGenerateMetadataFn()(params),
+  factory.loadPageProps(params),
+]);
+---
+
+<BaseLayout locale={params.locale} metadata={metadata}>
+  <TagPagerView {...props} />
+</BaseLayout>

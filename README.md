@@ -3,8 +3,8 @@
 > Personal tech blog and paper-stream by [@illumination-k](https://github.com/illumination-k).
 > Live at **<https://www.illumination-k.dev>**.
 
-A handcrafted publishing system: Markdown + MDX in, a statically-exported
-Next.js site out, with a tiny custom CLI (`post-utils`) tying everything
+A handcrafted publishing system: Markdown + MDX in, a statically-built
+Astro site out, with a tiny custom CLI (`post-utils`) tying everything
 together. Trilingual (日本語 / English / Español), searchable, syndicated,
 reproducible.
 
@@ -44,7 +44,7 @@ reproducible.
 
 | Area      | Choice                                                   |
 | --------- | -------------------------------------------------------- |
-| Framework | Next.js 16 (App Router, React 19, static export)         |
+| Framework | Astro 7 (static output) + React 19 islands               |
 | Styling   | PandaCSS                                                 |
 | Content   | Markdown / MDX → remark + rehype (`packages/md-plugins`) |
 | Schemas   | Zod (`packages/common`) as the single source of truth    |
@@ -58,7 +58,7 @@ reproducible.
 ## Repository layout
 
 ```
-web/        Next.js 16 app (App Router, static export)
+web/        Astro 7 site (static output, React islands)
 cli/        post-utils CLI (dump, dump-file, og, rss, template, migration, lint, orcid, paper-stream)
 packages/
   common/       Shared Zod schemas & types
@@ -85,7 +85,7 @@ pnpm, dprint, and the Actions linters. The usual loop is then:
 ```bash
 pnpm install   # frozen lockfile
 pnpm dump      # compile posts → web/dump/*.json
-pnpm web-dev   # Next.js dev server + pagefind
+pnpm web-dev   # Astro dev server
 ```
 
 ## License

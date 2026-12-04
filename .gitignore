@@ -10,7 +10,10 @@ coverage
 reports
 .stryker-tmp
 
-# next.js
+# astro
+.astro
+
+# next.js (legacy)
 .next
 out
 

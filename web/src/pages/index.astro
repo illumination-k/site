@@ -1,0 +1,19 @@
+---
+import SeoHead from "@/components/SeoHead.astro";
+import { DEFAULT_LOCALE_PATH, rootMetadata } from "@/lib/rootPage";
+---
+
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta http-equiv="refresh" content={`0; url=${DEFAULT_LOCALE_PATH}`} />
+    <SeoHead metadata={rootMetadata} />
+  </head>
+  <body>
+    <main style="min-height:100vh;display:flex;align-items:center;justify-content:center;font-family:system-ui,sans-serif">
+      <a href={DEFAULT_LOCALE_PATH}>illumination-k.dev</a>
+    </main>
+  </body>
+</html>

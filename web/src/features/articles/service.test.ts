@@ -70,6 +70,18 @@ describe("BlogService.getRelatedPostMeta", () => {
     vi.restoreAllMocks();
   });
 
+  it("does not reorder the repository's cached post list", async () => {
+    // `list()` hands out the repository's cached array; shuffling it in place
+    // changed which translation `retrieve()` fell back to on later pages.
+    const posts = [post(uuid(0)), post(uuid(1)), post(uuid(2)), post(uuid(3))];
+    const before = posts.map((p) => p.meta.uuid);
+    const repo = makeRepo(posts);
+
+    await new BlogService(repo).getRelatedPostMeta(baseMeta(uuid(0), ["ts"]));
+
+    expect(posts.map((p) => p.meta.uuid)).toEqual(before);
+  });
+
   it("excludes self, different lang, archive and draft posts", async () => {
     const target = baseMeta(uuid(0), ["ts"]);
     const repo = makeRepo([

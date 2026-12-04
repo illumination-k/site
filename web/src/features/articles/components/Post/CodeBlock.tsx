@@ -1,6 +1,4 @@
-"use client";
-
-import { type ComponentProps, useCallback, useRef, useState } from "react";
+import type { ComponentProps } from "react";
 
 import { css } from "@/styled-system/css";
 
@@ -31,25 +29,16 @@ const wrapperStyle = css({
   },
 });
 
+/**
+ * Code block with a copy button. Rendered statically; the click behaviour is
+ * attached by `scripts/post-enhancements.ts` through `data-copy-code`.
+ */
 export function CodeBlock(props: ComponentProps<"pre">) {
-  const preRef = useRef<HTMLPreElement>(null);
-  const [copied, setCopied] = useState(false);
-
-  const handleCopy = useCallback(() => {
-    const code = preRef.current?.querySelector("code");
-    if (!code) return;
-    const text = code.textContent ?? "";
-    navigator.clipboard.writeText(text).then(() => {
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
-    });
-  }, []);
-
   return (
     <div className={wrapperStyle}>
-      <pre ref={preRef} {...props} />
-      <button type="button" className={copyButtonStyle} onClick={handleCopy}>
-        {copied ? "Copied!" : "Copy"}
+      <pre {...props} />
+      <button type="button" className={copyButtonStyle} data-copy-code>
+        Copy
       </button>
     </div>
   );

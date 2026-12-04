@@ -6,7 +6,7 @@ export default defineConfig({
   jsxFramework: "react",
 
   // Where to look for your css declarations
-  include: ["./src/**/*.{js,jsx,ts,tsx}"],
+  include: ["./src/**/*.{js,jsx,ts,tsx,astro}"],
 
   // Files to exclude
   exclude: [],

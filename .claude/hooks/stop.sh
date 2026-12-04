@@ -20,7 +20,7 @@ if [ -f "$SENTINEL" ]; then
 	CHANGED=$(find . \
 		\( -path ./node_modules \
 		-o -path ./.git \
-		-o -path ./web/.next \
+		-o -path ./web/.astro \
 		-o -path ./web/out \
 		-o -path ./web/dump \
 		-o -path ./web/src/styled-system \
