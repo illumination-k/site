@@ -250,7 +250,7 @@ async function renderOgPng(
 
 /**
  * Writes the site-wide default OG image referenced by `DEFAULT_OG_IMAGE` in
- * `web/src/lib/seo.ts`. Runs as part of `pnpm cli:og`, before the Next.js
+ * `web/src/lib/seo.ts`. Runs as part of `pnpm cli:og`, before the Astro
  * build, so the file exists by the time pages link to it.
  */
 export async function generateDefaultOgImage(

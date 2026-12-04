@@ -22,7 +22,10 @@ export default class BlogService {
 
   async getRelatedPostMeta(meta: PostMeta): Promise<PostMeta[]> {
     // langが一致かつuuidが違う、tagがarchive, draftでない
-    const restPostMetas = shuffle(await this.repo.list())
+    // Shuffle a copy: `list()` returns the repository's cached array, and
+    // reordering it in place changes which language `retrieve()` falls back to
+    // for every page rendered afterwards.
+    const restPostMetas = shuffle([...(await this.repo.list())])
       .filter(
         (post) =>
           post.meta.uuid !== meta.uuid &&

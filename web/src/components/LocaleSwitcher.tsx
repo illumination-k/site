@@ -1,13 +1,8 @@
-"use client";
-
-import Link from "next/link";
-import { usePathname } from "next/navigation";
 import { useCallback, useState } from "react";
 
 import { css } from "@/styled-system/css";
 
 import { GlobeAltIcon } from "@heroicons/react/24/outline";
-import type { Route } from "next";
 
 import { type Locale, localeLabels, locales } from "@/lib/i18n";
 
@@ -20,10 +15,12 @@ function getPathnameWithLocale(pathname: string, newLocale: Locale): string {
 
 export default function LocaleSwitcher({
   currentLocale,
+  pathname,
 }: {
   currentLocale: Locale;
+  /** Current page path; known at build time for a static page. */
+  pathname: string;
 }) {
-  const pathname = usePathname();
   const [open, setOpen] = useState(false);
 
   const toggle = useCallback(() => setOpen((prev) => !prev), []);
@@ -81,10 +78,9 @@ export default function LocaleSwitcher({
             })}
           >
             {locales.map((locale) => (
-              <Link
+              <a
                 key={locale}
-                href={getPathnameWithLocale(pathname, locale) as Route}
-                onClick={() => setOpen(false)}
+                href={getPathnameWithLocale(pathname, locale)}
                 className={css({
                   display: "block",
                   px: 4,
@@ -102,7 +98,7 @@ export default function LocaleSwitcher({
                 })}
               >
                 {localeLabels[locale]}
-              </Link>
+              </a>
             ))}
           </div>
         </>

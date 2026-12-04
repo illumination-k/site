@@ -1,5 +1,3 @@
-"use client";
-
 import { css, cx } from "@/styled-system/css";
 
 import { MagnifyingGlassIcon } from "@heroicons/react/24/solid";

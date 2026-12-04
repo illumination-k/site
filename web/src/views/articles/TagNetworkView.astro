@@ -1,0 +1,65 @@
+---
+import { css } from "@/styled-system/css";
+
+import TagNetwork from "@/features/articles/components/TagNetwork";
+
+import type { TagNetworkViewProps } from "./tagNetworkFactory";
+
+type Props = TagNetworkViewProps;
+
+const { locale, prefix, heading, description, networkData } = Astro.props;
+---
+
+<div
+  class={css({
+    bg: "bg.page",
+    display: "grid",
+    gridTemplateColumns: "repeat(12, minmax(0, 1fr))",
+  })}
+>
+  <div
+    class={css({
+      gridColumnStart: "1",
+      gridColumnEnd: "-1",
+      lg: { gridColumnStart: "2", gridColumnEnd: "12" },
+      p: 4,
+    })}
+  >
+    <h1
+      class={css({
+        fontSize: "2xl",
+        fontWeight: "bold",
+        color: "text.primary",
+        mb: 2,
+      })}
+    >
+      {heading}
+    </h1>
+    <p
+      class={css({
+        fontSize: "sm",
+        color: "text.secondary",
+        mb: 4,
+      })}
+    >
+      {description}
+    </p>
+    <div
+      class={css({
+        bg: "bg.surface",
+        borderRadius: "xl",
+        border: "1px solid",
+        borderColor: "border.default",
+        overflow: "hidden",
+        position: "relative",
+      })}
+    >
+      <TagNetwork
+        client:load
+        nodes={networkData.nodes}
+        edges={networkData.edges}
+        prefix={`${locale}/${prefix}`}
+      />
+    </div>
+  </div>
+</div>

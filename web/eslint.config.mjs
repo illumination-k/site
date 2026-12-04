@@ -1,6 +1,6 @@
 import eslint from "@eslint/js";
 import tseslint from "typescript-eslint";
-import nextPlugin from "@next/eslint-plugin-next";
+import astroPlugin from "eslint-plugin-astro";
 import eslintConfigPrettier from "eslint-config-prettier";
 import reactPlugin from "eslint-plugin-react";
 import reactHooksPlugin from "eslint-plugin-react-hooks";
@@ -13,7 +13,7 @@ export default [
   },
   {
     name: "global-ignore-settings",
-    ignores: ["src/styled-system", "public", "out", ".next", "node_modules"],
+    ignores: ["src/styled-system", "public", "out", ".astro", "node_modules"],
   },
   {
     settings: {
@@ -48,6 +48,7 @@ export default [
     },
   },
   ...tseslint.config(tseslint.configs.strict, tseslint.configs.stylistic, {
+    files: ["**/*.{ts,tsx}"],
     rules: {
       "@typescript-eslint/no-unused-vars": [
         "error",
@@ -61,18 +62,10 @@ export default [
     name: "prettier",
     ...eslintConfigPrettier,
   },
-  {
-    name: "next/core-web-vitals",
-    plugins: {
-      "@next/next": nextPlugin,
-    },
-    rules: {
-      ...nextPlugin.configs.recommended.rules,
-      ...nextPlugin.configs["core-web-vitals"].rules,
-    },
-  },
+  ...astroPlugin.configs["flat/recommended"],
   {
     name: "react",
+    files: ["**/*.{ts,tsx}"],
     plugins: {
       react: reactPlugin,
       "react-hooks": reactHooksPlugin,
@@ -90,6 +83,7 @@ export default [
   },
   {
     name: "sort-imports",
+    files: ["**/*.{ts,tsx}"],
     plugins: {
       import: importPlugin,
     },
@@ -103,7 +97,7 @@ export default [
           alphabetize: { order: "asc", caseInsensitive: true },
           pathGroups: [
             {
-              pattern: "{react,react-dom/**,next/**}",
+              pattern: "{react,react-dom/**,astro,astro/**}",
               group: "builtin",
               position: "after",
             },

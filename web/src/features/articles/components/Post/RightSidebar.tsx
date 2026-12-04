@@ -1,4 +1,3 @@
-import Link from "next/link";
 import type { PropsWithChildren, ReactElement } from "react";
 import { cloneElement } from "react";
 
@@ -10,7 +9,6 @@ import {
   TagIcon,
 } from "@heroicons/react/24/outline";
 import type { Headings, PostMeta } from "common";
-import type { Route } from "next";
 
 import SearchBar from "./SearchBar";
 import Toc from "./Toc";
@@ -110,12 +108,12 @@ export default function Sidebar({ className, meta, headings, prefix }: Props) {
           />
           <SidebarMetaList
             title={
-              <Link
+              <a
                 className={css({ _hover: { color: "accent.primary" } })}
-                href={`/${prefix}/post/${meta.uuid}` as Route}
+                href={`/${prefix}/post/${meta.uuid}`}
               >
                 タグ
-              </Link>
+              </a>
             }
             icon={<TagIcon />}
           >

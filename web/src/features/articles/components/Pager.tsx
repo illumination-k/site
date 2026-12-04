@@ -1,11 +1,9 @@
 // import Adsense from "@/components/Adsense";
-import Link from "next/link";
 
 import { css } from "@/styled-system/css";
 import { flex } from "@/styled-system/patterns";
 
 import { ChevronLeftIcon, ChevronRightIcon } from "@heroicons/react/24/outline";
-import type { Route } from "next";
 
 import PostCard from "./PostCard";
 import type { PageInformation } from "../utils/pager";
@@ -15,7 +13,7 @@ type pageItem = number | "...";
 interface PaginationProps {
   curPage: number;
   pages: number[];
-  pageLinkGenerator: (page: number) => Route;
+  pageLinkGenerator: (page: number) => string;
 }
 
 function Pagination({ curPage, pages, pageLinkGenerator }: PaginationProps) {
@@ -59,7 +57,7 @@ function Pagination({ curPage, pages, pageLinkGenerator }: PaginationProps) {
       })}
     >
       {curPage !== 1 ? (
-        <Link href={pageLinkGenerator(curPage - 1)}>
+        <a href={pageLinkGenerator(curPage - 1)}>
           <ChevronLeftIcon
             className={css({
               h: 6,
@@ -68,7 +66,7 @@ function Pagination({ curPage, pages, pageLinkGenerator }: PaginationProps) {
               _hover: { color: "accent.primary" },
             })}
           />
-        </Link>
+        </a>
       ) : (
         <ChevronLeftIcon
           className={css({ h: 6, w: 6, color: "text.tertiary" })}
@@ -84,7 +82,7 @@ function Pagination({ curPage, pages, pageLinkGenerator }: PaginationProps) {
             );
           } else {
             return (
-              <Link
+              <a
                 key={i}
                 className={css(
                   {
@@ -104,14 +102,14 @@ function Pagination({ curPage, pages, pageLinkGenerator }: PaginationProps) {
                 href={pageLinkGenerator(pageItem)}
               >
                 {pageItem}
-              </Link>
+              </a>
             );
           }
         })}
       </div>
 
       {curPage !== pageCount ? (
-        <Link href={pageLinkGenerator(curPage + 1)}>
+        <a href={pageLinkGenerator(curPage + 1)}>
           <ChevronRightIcon
             className={css({
               h: 6,
@@ -120,7 +118,7 @@ function Pagination({ curPage, pages, pageLinkGenerator }: PaginationProps) {
               _hover: { color: "accent.primary" },
             })}
           />
-        </Link>
+        </a>
       ) : (
         <ChevronRightIcon
           className={css({ h: 6, w: 6, color: "text.tertiary" })}
@@ -138,7 +136,7 @@ interface PagerProps {
    */
   heading: string;
   pageInformation: PageInformation;
-  pageLinkGenerator: (page: number) => Route;
+  pageLinkGenerator: (page: number) => string;
   className?: string;
 }
 

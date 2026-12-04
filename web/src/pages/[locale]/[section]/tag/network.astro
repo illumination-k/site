@@ -1,0 +1,27 @@
+---
+import { articleSections, sectionNames } from "@/features/articles/sections";
+import BaseLayout from "@/layouts/BaseLayout.astro";
+import { type Locale, locales } from "@/lib/i18n";
+import TagNetworkPageFactory from "@/views/articles/tagNetworkFactory";
+import TagNetworkView from "@/views/articles/TagNetworkView.astro";
+
+export function getStaticPaths() {
+  return sectionNames.flatMap((section) =>
+    locales.map((locale) => ({ params: { locale, section } })),
+  );
+}
+
+const { section, locale } = Astro.params as {
+  locale: Locale;
+  section: keyof typeof articleSections;
+};
+const factory = new TagNetworkPageFactory(section, articleSections[section]);
+const [metadata, props] = await Promise.all([
+  factory.createGenerateMetadataFn()({ locale }),
+  factory.loadPageProps({ locale }),
+]);
+---
+
+<BaseLayout locale={locale} metadata={metadata}>
+  <TagNetworkView {...props} />
+</BaseLayout>

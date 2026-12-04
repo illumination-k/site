@@ -1,0 +1,29 @@
+/*
+ * Self-hosted fonts (replaces `next/font/google`). Only the weights the site
+ * uses are imported; each fontsource file splits the face by unicode-range so
+ * browsers only download the subsets a page needs.
+ */
+@import "@fontsource/noto-sans-jp/400.css";
+@import "@fontsource/noto-sans-jp/500.css";
+@import "@fontsource/noto-sans-jp/700.css";
+@import "@fontsource/noto-sans-jp/900.css";
+@import "@fontsource-variable/caveat/wght.css";
+@import "@fontsource/baskervville/400.css";
+
+/* Unlayered on purpose: like next/font's body class, it must beat Panda's
+   layered preflight font stack. */
+body {
+  font-family: "Noto Sans JP", sans-serif;
+}
+
+.font-caveat {
+  font-family: "Caveat Variable", cursive;
+}
+
+/* Single-weight face: pin weight/style like next/font did, so container
+   weights (e.g. extrabold) do not trigger faux-bold. */
+.font-baskervville {
+  font-family: "Baskervville", serif;
+  font-weight: 400;
+  font-style: normal;
+}

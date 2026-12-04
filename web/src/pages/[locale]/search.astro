@@ -1,0 +1,29 @@
+---
+import Loading from "@/components/Loading";
+import BaseLayout from "@/layouts/BaseLayout.astro";
+import { type Locale, getDictionary } from "@/lib/i18n";
+import type { PageMetadata } from "@/lib/seo";
+import { localeStaticPaths } from "@/lib/staticPaths";
+import Search from "@/views/search/Search";
+
+export const getStaticPaths = localeStaticPaths;
+
+const locale = Astro.params.locale as Locale;
+const dict = await getDictionary(locale);
+
+// The results are rendered client-side by Pagefind, so there is nothing here
+// worth indexing. `noindex` (rather than a robots.txt Disallow) is what
+// actually keeps the URL out of the index: a disallowed page can still be
+// indexed URL-only, because the crawler never gets to read this directive.
+const metadata: PageMetadata = {
+  title: dict.meta.search,
+  description: dict.meta.searchDescription,
+  robots: { index: false, follow: true },
+};
+---
+
+<BaseLayout locale={locale} metadata={metadata}>
+  <Search client:only="react" locale={locale}>
+    <Loading slot="fallback" />
+  </Search>
+</BaseLayout>

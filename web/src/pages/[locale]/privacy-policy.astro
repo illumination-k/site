@@ -1,0 +1,18 @@
+---
+import BaseLayout from "@/layouts/BaseLayout.astro";
+import { type Locale, getDictionary } from "@/lib/i18n";
+import { localeStaticPaths } from "@/lib/staticPaths";
+import PrivacyPolicyPage, { generateMetadata } from "@/views/PrivacyPolicyPage";
+
+export const getStaticPaths = localeStaticPaths;
+
+const locale = Astro.params.locale as Locale;
+const [metadata, dict] = await Promise.all([
+  generateMetadata(locale),
+  getDictionary(locale),
+]);
+---
+
+<BaseLayout locale={locale} metadata={metadata}>
+  <PrivacyPolicyPage locale={locale} dict={dict} />
+</BaseLayout>

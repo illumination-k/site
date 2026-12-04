@@ -85,7 +85,7 @@ describe("buildOpenGraph", () => {
   };
 
   it("restates the fields the layout would otherwise supply", () => {
-    // Next.js replaces `openGraph` instead of merging it, so a page-level block
+    // The layout never merges into a page-level `openGraph` block, so a block
     // that omits these drops them from the document entirely.
     const og = buildOpenGraph(input);
 

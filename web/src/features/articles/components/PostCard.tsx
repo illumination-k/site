@@ -1,11 +1,8 @@
-import Link from "next/link";
-
 import { css } from "@/styled-system/css";
 import { flex } from "@/styled-system/patterns";
 
 import { CalendarIcon, TagIcon } from "@heroicons/react/24/outline";
 import type { PostMeta } from "common";
-import type { Route } from "next";
 
 import Tag from "./Tag";
 
@@ -100,9 +97,7 @@ export default function PostCard({ prefix, meta }: PostCardProps) {
             _hover: { color: "accent.primary" },
           })}
         >
-          <Link href={`/${prefix}/post/${meta.uuid}` as Route}>
-            {meta.title}
-          </Link>
+          <a href={`/${prefix}/post/${meta.uuid}`}>{meta.title}</a>
         </h2>
 
         {/* Description */}

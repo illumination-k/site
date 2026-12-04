@@ -1,9 +1,0 @@
-import { blogService } from "@/features/techblog/constant";
-
-import TagNetworkPageFactory from "../../../_factory/tagNetworkFactory";
-
-const factory = new TagNetworkPageFactory("techblog", blogService);
-
-export const generateMetadata = factory.createGenerateMetadataFn();
-
-export default factory.createPage();

@@ -1,0 +1,35 @@
+---
+import { css } from "@/styled-system/css";
+
+import BaseLayout from "@/layouts/BaseLayout.astro";
+import { defaultLocale } from "@/lib/i18n";
+---
+
+<BaseLayout
+  locale={defaultLocale}
+  metadata={{
+    title: "404: This page could not be found",
+    robots: { index: false, follow: true },
+  }}
+>
+  <div
+    class={css({
+      minH: "60vh",
+      display: "flex",
+      flexDirection: "column",
+      alignItems: "center",
+      justifyContent: "center",
+      gap: 4,
+      color: "text.secondary",
+    })}
+  >
+    <h1 class={css({ fontSize: "2xl", fontWeight: "bold" })}>404</h1>
+    <p>This page could not be found.</p>
+    <a
+      href={`/${defaultLocale}`}
+      class={css({ color: "accent.primary", textDecoration: "underline" })}
+    >
+      illumination-k.dev
+    </a>
+  </div>
+</BaseLayout>

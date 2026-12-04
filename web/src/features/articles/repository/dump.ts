@@ -33,6 +33,10 @@ export default class DumpRepository implements IBlogRepository {
     if (lang) {
       const langMatch = candidates.find((post) => post.meta.lang === lang);
       if (langMatch) return langMatch;
+      // No translation in the requested language: English is the most widely
+      // readable fallback, then whatever version exists.
+      const english = candidates.find((post) => post.meta.lang === "en");
+      if (english) return english;
     }
     return candidates[0];
   }
