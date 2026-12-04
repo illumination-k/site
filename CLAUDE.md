@@ -11,11 +11,11 @@ Personal blog/portfolio site (illumination-k.dev) built as a **pnpm + Turbo mono
 Workspaces are declared in `pnpm-workspace.yaml` (`packages/**`, `web`, `cli`).
 
 - **web/** — Astro 7 frontend (`@astrojs/react`, React 19, PandaCSS, static output to `web/out` with `build.format: "file"` so `/ja/techblog/1` → `ja/techblog/1.html`). Layout:
-  - `src/pages/` — thin Astro routes. `[locale].astro`, `[locale]/{profile,oss,disclaimer,privacy-policy,search}.astro`, and the article routes under `[locale]/[section]/…` where `section` is `techblog` | `paperstream` (see `src/features/articles/sections.ts`): `[page]`, `post/[uuid]`, `tag`, `tag/[tag]/[page]`, `tag/network`. Plus `index.astro` (meta-refresh to `/ja`), `404.astro`, `sitemap.xml.ts`.
+  - `src/pages/` — thin Astro routes. `[locale].astro`, `[locale]/{profile,oss,disclaimer,privacy-policy,search}.astro`, and the article routes under `[locale]/[section]/…` where `section` is `techblog` (see `src/features/articles/sections.ts`): `[page]`, `post/[uuid]`, `tag`, `tag/[tag]/[page]`, `tag/network`. Plus `index.astro` (meta-refresh to `/ja`), `404.astro`, `sitemap.xml.ts`.
   - `src/views/` — page-level React components and their metadata builders (`generateMetadata(locale)`), and `views/articles/*Factory` classes that produce static params, `PageMetadata` and view props for article routes.
   - `src/layouts/BaseLayout.astro` (html/head/nav/footer, GA + AdSense in production) and `src/components/SeoHead.astro` (renders a `PageMetadata` from `src/lib/seo.ts`).
-  - Feature logic is organized under `web/src/features/{articles,techblog,paperStream,profile,oss}`. Styles are generated under `web/src/styled-system/` via `panda codegen` (runs in `prepare`).
-- **cli/** — TypeScript CLI (`post-utils`, yargs) built with tsup. Entry point: `cli/src/index.ts`. Commands: `dump`, `dump-file`, `rss`, `og`, `template`, `migration`, `lint`, `orcid`, `paper-stream`. Uses pino for structured logging.
+  - Feature logic is organized under `web/src/features/{articles,techblog,profile,oss}`. Styles are generated under `web/src/styled-system/` via `panda codegen` (runs in `prepare`).
+- **cli/** — TypeScript CLI (`post-utils`, yargs) built with tsup. Entry point: `cli/src/index.ts`. Commands: `dump`, `dump-file`, `rss`, `og`, `template`, `migration`, `lint`, `orcid`. Uses pino for structured logging.
 - **packages/common/** — Shared Zod schemas and types. Exports `postMetaSchema`, `postSchema`, `dumpPostSchema`, `dumpSchema`, `headingsSchema`, and the `Lang` enum (`ja` | `en` | `es`). This package is the source of truth for post data shapes.
 - **packages/md-plugins/** — Custom remark/rehype plugins plus shared `REMARK_PLUGINS` / `REHYPE_PLUGINS` / `REMARK_LINT_PLUGINS` arrays.
   - remark: `attachIdToHeadings`, `codeTitle`, `DetailsDirective`, `FigureDirective`, `lintUnrenderedEmphasis`, plus a directive-based embed generator with transformers for `github`, `github-card`, `github-meta`, `youtube`, `doi`, `book`.
@@ -23,7 +23,7 @@ Workspaces are declared in `pnpm-workspace.yaml` (`packages/**`, `web`, `cli`).
   - Also ships `fetchWithRetry`, `cachedFetch`, and a simple on-disk cache (`cache.ts`) used by embed transformers.
 - **packages/ipynb2md/** — Jupyter notebook → Markdown converter (used by the CLI dump pipeline).
 - **packages/settings/** — Shared configuration files: `biome.json` and `tsconfig.base.json` consumed by non-web packages.
-- **posts/** — Blog content. `techblog/{lang}/{category}/*.md` (ja/en/es, categories like `development`, `rust`, `python`, `bioinformatics`, …), `paperStream/` (Notion exports), `public/` (images + OG images source assets). A post may optionally have a same-named sibling directory (e.g. `techblog/ja/development/reproducible-blog-with-nix/`) holding a Nix flake that reproduces its environment — see "Reproducible article companion directory" under Key Conventions.
+- **posts/** — Blog content. `techblog/{lang}/{category}/*.md` (ja/en/es, categories like `development`, `rust`, `python`, `bioinformatics`, …), `public/` (images + OG images source assets). A post may optionally have a same-named sibling directory (e.g. `techblog/ja/development/reproducible-blog-with-nix/`) holding a Nix flake that reproduces its environment — see "Reproducible article companion directory" under Key Conventions.
 - **scripts/** — `collect-metrics.ts`, `format-metrics-comment.ts` (used by the quality metrics workflow).
 - **etc/cloudflare/bulk_redirects.csv** — Cloudflare bulk redirect list.
 - **.github/workflows/** — `ci.yaml`, `web-build.yaml`, `codeql.yaml`, `dependency-audit.yaml`, `quality-metrics.yaml`, `workflow-lint.yaml`.
@@ -38,7 +38,7 @@ pnpm install                     # frozen lockfile install is done automatically
 
 # Development
 pnpm web-dev                     # Astro dev server (run `pnpm dump` first)
-pnpm dump                        # Process all posts → web/dump/{techblog,paperStream}.json
+pnpm dump                        # Process all posts → web/dump/techblog.json
 pnpm cli:build                   # Build the CLI (tsup)
 pnpm cli:dev                     # CLI watch mode
 
@@ -57,28 +57,27 @@ pnpm format                      # dprint fmt + sort-package-json + per-package 
 
 # Feeds & OG images
 pnpm cli:rss                     # Generate RSS/Atom/JSON feeds into web/public/rss
-pnpm cli:og                      # Download fonts + generate OG images for techblog and paperStream
+pnpm cli:og                      # Download fonts + generate OG images for techblog
 
 # CLI direct invocation
-pnpm cli <command>               # e.g. pnpm cli dump, pnpm cli rss, pnpm cli og, pnpm cli template, pnpm cli paper-stream, pnpm cli lint
+pnpm cli <command>               # e.g. pnpm cli dump, pnpm cli rss, pnpm cli og, pnpm cli template, pnpm cli lint
 
 # Aggregate mise tasks (defined in .mise.toml)
 mise run fmt                     # dprint fmt + mise fmt + pnpm format
 mise run lint                    # dprint check + actionlint + ghalint + zizmor + pnpm lint
 ```
 
-The granular dump/og scripts (`cli:dump:techblog`, `cli:dump:paper-stream`, `cli:og:techblog`, …) exist in the root `package.json` if you need to run just one content type.
+The granular dump/og scripts (`cli:dump:techblog`, `cli:og:techblog`, …) exist in the root `package.json` if you need to run just one step.
 
 ## Content Pipeline
 
 1. Posts are Markdown (+ MDX) with YAML front-matter validated by `postMetaSchema` — required fields: `uuid`, `title`, `description`, `category`, `tags`, `lang` (`ja`|`en`|`es`), `created_at`, `updated_at`.
-2. `pnpm dump` runs `pnpm cli dump` for techblog and paperStream. It parses front-matter, compiles MDX using `REMARK_PLUGINS` + `REHYPE_PLUGINS` from `md-plugins`, extracts headings, downloads and optimizes images to AVIF via Sharp, and writes `web/dump/{techblog,paperStream}.json` validated by `dumpSchema`. `pnpm dump` also runs `pnpm cli orcid` to fetch the author's ORCID profile into `web/dump/profile.json`.
-3. `pnpm cli:og` (Satori + Sharp) generates per-post OG images under `web/public/og/{techblog,paperstream}`. It downloads fonts first via `cli/download-fonts.sh`.
+2. `pnpm dump` runs `pnpm cli dump` for techblog. It parses front-matter, compiles MDX using `REMARK_PLUGINS` + `REHYPE_PLUGINS` from `md-plugins`, extracts headings, downloads and optimizes images to AVIF via Sharp, and writes `web/dump/techblog.json` validated by `dumpSchema`. `pnpm dump` also runs `pnpm cli orcid` to fetch the author's ORCID profile into `web/dump/profile.json`.
+3. `pnpm cli:og` (Satori + Sharp) generates per-post OG images under `web/public/og/techblog`. It downloads fonts first via `cli/download-fonts.sh`.
 4. `pnpm cli:rss` builds RSS, Atom, and JSON feeds from the techblog dump into `web/public/rss`.
 5. Astro consumes `web/dump/*.json` at build time (`getStaticPaths`) for static page generation into `web/out`.
 6. Pagefind indexes the built `out/` directory for client-side search (`build:pagefind`).
-7. `pnpm cli paper-stream` exports posts from Notion (filtered by Status=`Done`) into `posts/paperStream` + `posts/public/paperStream`.
-8. `pnpm cli lint` runs custom lint rules on markdown posts (e.g. unrendered emphasis, SEO meta checks) — separate from textlint.
+7. `pnpm cli lint` runs custom lint rules on markdown posts (e.g. unrendered emphasis, SEO meta checks) — separate from textlint.
 
 ## Formatting, Linting & Type Checking
 

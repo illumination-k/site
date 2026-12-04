@@ -8,8 +8,6 @@ export interface Dictionary {
     subtitle: string;
     techBlog: string;
     techBlogSub: string;
-    paperStream: string;
-    paperStreamSub: string;
     profile: string;
     oss: string;
   };

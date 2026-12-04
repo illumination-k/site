@@ -1,5 +1,4 @@
 import pager from "@/features/articles/utils/pager";
-import { paperStreamService } from "@/features/paperStream/constants";
 import { blogService } from "@/features/techblog/constant";
 import { langToLocale, localeToLang, locales } from "@/lib/i18n";
 import { SITE_URL } from "@/lib/site";
@@ -21,7 +20,7 @@ const STATIC_PATHS = [
 ] as const;
 
 /** Article prefixes that ship a `/tag/network` page. */
-const TAG_NETWORK_PREFIXES = ["techblog", "paperstream"] as const;
+const TAG_NETWORK_PREFIXES = ["techblog"] as const;
 
 async function generatePaginationSitemap(
   prefix: string,
@@ -106,20 +105,10 @@ async function generatePostSitemap(
 }
 
 export default async function sitemap(): Promise<Sitemap> {
-  const [
-    techblogPosts,
-    paperStreamPosts,
-    techblogPagination,
-    paperStreamPagination,
-    techblogTags,
-    paperStreamTags,
-  ] = await Promise.all([
+  const [techblogPosts, techblogPagination, techblogTags] = await Promise.all([
     generatePostSitemap("techblog", blogService),
-    generatePostSitemap("paperstream", paperStreamService),
     generatePaginationSitemap("techblog", blogService),
-    generatePaginationSitemap("paperstream", paperStreamService),
     generateTagSitemap("techblog", blogService),
-    generateTagSitemap("paperstream", paperStreamService),
   ]);
 
   const localeHomepages: Sitemap = locales.map((locale) => ({
@@ -147,11 +136,8 @@ export default async function sitemap(): Promise<Sitemap> {
     ...staticPages,
     ...tagNetworkPages,
     ...techblogPosts,
-    ...paperStreamPosts,
     ...techblogPagination,
-    ...paperStreamPagination,
     ...techblogTags,
-    ...paperStreamTags,
   ];
 }
 

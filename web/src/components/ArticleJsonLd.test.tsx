@@ -33,7 +33,7 @@ function renderJsonLd() {
 
 describe("ArticleJsonLd", () => {
   it("points image at the generated OG file, without a locale segment", () => {
-    // OG images are written to /og/{techblog,paperstream}/<uuid>.png. Deriving
+    // OG images are written to /og/techblog/<uuid>.png. Deriving
     // the path from a locale-scoped prefix produced /og/es/techblog/... — a 404.
     const jsonLd = renderJsonLd();
     expect(jsonLd.image).toBe(

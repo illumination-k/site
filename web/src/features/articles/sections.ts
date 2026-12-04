@@ -1,4 +1,3 @@
-import { paperStreamService } from "@/features/paperStream/constants";
 import { blogService } from "@/features/techblog/constant";
 
 import type BlogService from "./service";
@@ -9,7 +8,6 @@ import type BlogService from "./service";
  */
 export const articleSections = {
   techblog: blogService,
-  paperstream: paperStreamService,
 } as const satisfies Record<string, BlogService>;
 
 export type ArticleSection = keyof typeof articleSections;

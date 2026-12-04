@@ -6,8 +6,6 @@ const ja: Dictionary = {
     subtitle: "Software Engineer / Bioinformatics",
     techBlog: "Tech Blog",
     techBlogSub: "技術ブログ",
-    paperStream: "Paper Stream",
-    paperStreamSub: "論文メモ",
     profile: "プロフィール",
     oss: "OSS",
   },
