@@ -9,7 +9,9 @@ export interface Dictionary {
     techBlog: string;
     techBlogSub: string;
     profile: string;
+    profileSub: string;
     oss: string;
+    ossSub: string;
   };
   nav: {
     techBlog: string;

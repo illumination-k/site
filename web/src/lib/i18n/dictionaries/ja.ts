@@ -7,7 +7,9 @@ const ja: Dictionary = {
     techBlog: "Tech Blog",
     techBlogSub: "技術ブログ",
     profile: "プロフィール",
+    profileSub: "経歴・業績",
     oss: "OSS",
+    ossSub: "公開しているソフトウェア",
   },
   // Navigation
   nav: {

@@ -6,7 +6,9 @@ const es: Dictionary = {
     techBlog: "Tech Blog",
     techBlogSub: "Artículos técnicos",
     profile: "Perfil",
+    profileSub: "Trayectoria y publicaciones",
     oss: "OSS",
+    ossSub: "Proyectos de código abierto",
   },
   nav: {
     techBlog: "TechBlog",

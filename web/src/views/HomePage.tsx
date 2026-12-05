@@ -15,26 +15,30 @@ import {
   buildTwitterCard,
 } from "@/lib/seo";
 
-const pillLinkStyle = css({
-  display: "inline-flex",
+const cardLinkStyle = css({
+  display: "flex",
   alignItems: "center",
-  gap: 2,
-  px: 5,
-  py: 2.5,
-  rounded: "full",
+  gap: 4,
+  px: 6,
+  py: 5,
+  rounded: "xl",
   bg: "bg.surface",
   borderWidth: 1,
   borderColor: "border.default",
-  color: "text.secondary",
-  fontSize: "sm",
-  fontWeight: "medium",
   transition: "all",
   transitionDuration: "normal",
   _hover: {
     borderColor: "accent.primary",
-    color: "accent.primary",
-    transform: "translateY(-1px)",
+    transform: "translateY(-2px)",
+    shadow: "0 4px 20px rgba(14, 165, 233, 0.12)",
   },
+});
+
+const cardIconStyle = css({
+  h: 6,
+  w: 6,
+  color: "accent.primary",
+  flexShrink: 0,
 });
 
 export async function generateMetadata(locale: Locale): Promise<PageMetadata> {
@@ -65,6 +69,27 @@ interface ViewProps {
 }
 
 export default function Home({ locale, dict }: ViewProps) {
+  const cards = [
+    {
+      href: `/${locale}/techblog/1`,
+      Icon: BookOpenIcon,
+      title: dict.home.techBlog,
+      sub: dict.home.techBlogSub,
+    },
+    {
+      href: `/${locale}/profile`,
+      Icon: UserIcon,
+      title: dict.home.profile,
+      sub: dict.home.profileSub,
+    },
+    {
+      href: `/${locale}/oss`,
+      Icon: CodeBracketIcon,
+      title: dict.home.oss,
+      sub: dict.home.ossSub,
+    },
+  ];
+
   return (
     <div
       className={css({
@@ -130,91 +155,43 @@ export default function Home({ locale, dict }: ViewProps) {
           })}
         />
 
-        {/* Profile / OSS Links */}
-        <div
-          className={css({
-            display: "flex",
-            flexWrap: "wrap",
-            justifyContent: "center",
-            gap: 3,
-            animation: "fadeInUp 0.6s ease-out 0.2s both",
-          })}
-        >
-          <a href={`/${locale}/profile`} className={pillLinkStyle}>
-            <UserIcon aria-hidden="true" className={css({ h: 4, w: 4 })} />
-            <span>{dict.home.profile}</span>
-          </a>
-          <a href={`/${locale}/oss`} className={pillLinkStyle}>
-            <CodeBracketIcon
-              aria-hidden="true"
-              className={css({ h: 4, w: 4 })}
-            />
-            <span>{dict.home.oss}</span>
-          </a>
-        </div>
-
         {/* Content Cards */}
-        <div
+        <nav
           className={css({
             display: "grid",
             gridTemplateColumns: "1fr",
             gap: 4,
             w: "full",
             mt: 2,
-            animation: "fadeInUp 0.6s ease-out 0.3s both",
+            animation: "fadeInUp 0.6s ease-out 0.2s both",
           })}
         >
-          <a
-            href={`/${locale}/techblog/1`}
-            className={css({
-              display: "flex",
-              alignItems: "center",
-              gap: 4,
-              px: 6,
-              py: 5,
-              rounded: "xl",
-              bg: "bg.surface",
-              borderWidth: 1,
-              borderColor: "border.default",
-              transition: "all",
-              transitionDuration: "normal",
-              _hover: {
-                borderColor: "accent.primary",
-                transform: "translateY(-2px)",
-                shadow: "0 4px 20px rgba(14, 165, 233, 0.12)",
-              },
-            })}
-          >
-            <BookOpenIcon
-              className={css({
-                h: 6,
-                w: 6,
-                color: "accent.primary",
-                flexShrink: 0,
-              })}
-            />
-            <div>
-              <span
-                className={css({
-                  fontWeight: "bold",
-                  fontSize: "lg",
-                  color: "text.primary",
-                })}
-              >
-                {dict.home.techBlog}
-              </span>
-              <p
-                className={css({
-                  color: "text.tertiary",
-                  fontSize: "xs",
-                  mt: 0.5,
-                })}
-              >
-                {dict.home.techBlogSub}
-              </p>
-            </div>
-          </a>
-        </div>
+          {cards.map(({ href, Icon, title, sub }) => (
+            <a key={href} href={href} className={cardLinkStyle}>
+              <Icon aria-hidden="true" className={cardIconStyle} />
+              <div>
+                <span
+                  className={css({
+                    fontWeight: "bold",
+                    fontSize: "lg",
+                    color: "text.primary",
+                  })}
+                >
+                  {title}
+                </span>
+                <p
+                  className={css({
+                    color: "text.tertiary",
+                    fontSize: "xs",
+                    mt: 0.5,
+                  })}
+                >
+                  {sub}
+                </p>
+              </div>
+            </a>
+          ))}
+        </nav>
       </div>
     </div>
   );
