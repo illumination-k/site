@@ -29,7 +29,7 @@ updated_at: 2026-12-05
 
 Mem-∞ の全体像は、外部アーカイブに静的な証拠表現を残したまま、クエリ側の埋め込み生成器だけを履歴に応じてテスト時適応させる非対称な構成になっています。
 
-:::figure[Mem-∞ の全体像（論文Figure 3。Zhang et al., arXiv:2612.05129, CC BY 4.0）
+:::figure[Mem-∞ の全体像（論文Figure 3。Zhang et al., arXiv:2612.05129, CC BY 4.0）]
 ![Mem-∞ の全体像](https://arxiv.org/html/2612.05129v1/mem-infinity-framework.png)
 :::
 
@@ -52,7 +52,7 @@ $$
 - $\alpha_t$：過去の状態をどれだけ残すかを制御する保持ゲート
 - $\beta_t$：新たな更新量を制御する書き込みゲート
 
-:::figure[Mem-∞ の手法図（論文Figure 2。Zhang et al., arXiv:2612.05129, CC BY 4.0）
+:::figure[Mem-∞ の手法図（論文Figure 2。Zhang et al., arXiv:2612.05129, CC BY 4.0）]
 ![Mem-∞ の手法図](https://arxiv.org/html/2612.05129v1/memory-infinity-static.png)
 :::
 
