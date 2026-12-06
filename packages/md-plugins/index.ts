@@ -12,6 +12,7 @@ import {
   FigureDirective,
   attachIdToHeadings,
   codeTitle,
+  lintDirectiveSyntax,
   lintUnrenderedEmphasis,
 } from "./remark-plugins";
 import remarkDirectiveEmbedGenerator, {
@@ -46,9 +47,19 @@ export const REHYPE_PLUGINS = {
   rehypePrism,
 };
 
-export const REMARK_LINT_PLUGINS = [lintUnrenderedEmphasis];
+export const REMARK_LINT_PLUGINS = [
+  lintUnrenderedEmphasis,
+  lintDirectiveSyntax,
+];
 
-export { lintUnrenderedEmphasis } from "./remark-plugins";
+export {
+  lintDirectiveSyntax,
+  lintUnrenderedEmphasis,
+} from "./remark-plugins";
+
+// Re-exported so cli's lint processor can parse directives without
+// depending on remark-directive directly.
+export { default as remarkDirective } from "remark-directive";
 
 export {
   fetchWithRetry,

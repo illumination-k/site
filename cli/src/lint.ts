@@ -8,7 +8,7 @@ import remarkStringify from "remark-stringify";
 import { unified } from "unified";
 
 import type { PostMeta } from "common";
-import { REMARK_LINT_PLUGINS } from "md-plugins";
+import { REMARK_LINT_PLUGINS, remarkDirective } from "md-plugins";
 
 import { extractFrontMatterLines, lintSeoMeta } from "./lintSeoMeta";
 import { logger } from "./logger";
@@ -33,6 +33,7 @@ async function lintFile(filePath: string): Promise<LintError[]> {
   const processor = unified()
     .use(remarkParse)
     .use(remarkGfm)
+    .use(remarkDirective)
     .use(remarkStringify);
   for (const plugin of REMARK_LINT_PLUGINS) {
     processor.use(plugin);
