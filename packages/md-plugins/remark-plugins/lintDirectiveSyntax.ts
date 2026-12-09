@@ -1,8 +1,5 @@
 import type { Root, Text } from "mdast";
-import type {
-  ContainerDirective,
-  LeafDirective,
-} from "mdast-util-directive";
+import type { ContainerDirective, LeafDirective } from "mdast-util-directive";
 import { visit } from "unist-util-visit";
 import type { VFile } from "vfile";
 
@@ -74,7 +71,7 @@ function checkContainerBalance(file: VFile) {
     } else if (CONTAINER_CLOSE_PATTERN.test(line)) {
       if (openLines.length === 0) {
         file.message(
-          "Closing directive fence \":::\" has no matching container directive opener",
+          'Closing directive fence ":::" has no matching container directive opener',
           { line: i + 1, column: 1 },
           RULE_ID,
         );
@@ -86,7 +83,7 @@ function checkContainerBalance(file: VFile) {
 
   for (const line of openLines) {
     file.message(
-      "Container directive opened here is never closed with \":::\"",
+      'Container directive opened here is never closed with ":::"',
       { line, column: 1 },
       RULE_ID,
     );

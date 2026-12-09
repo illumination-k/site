@@ -45,7 +45,9 @@ describe("remarkLintDirectiveSyntax", () => {
     });
 
     it("accepts a gh-meta text directive", async () => {
-      const messages = await lint("詳細は :gh-meta[illumination-k/site] を参照。\n");
+      const messages = await lint(
+        "詳細は :gh-meta[illumination-k/site] を参照。\n",
+      );
       expect(messages).toHaveLength(0);
     });
 
