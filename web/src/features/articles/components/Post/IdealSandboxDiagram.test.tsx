@@ -1,12 +1,18 @@
 import { fireEvent, render, screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
   DOMAINS,
   ELEMENTS,
   IdealSandboxDiagram,
+  MAX_LOG_TICKS,
+  SCENARIOS,
   elementLabel,
   elementsForDomain,
+  elementsForScenario,
+  pointAlong,
+  scenarioById,
+  scenarioFrame,
 } from "./IdealSandboxDiagram";
 
 const ELEMENT_LABELS = [
@@ -149,5 +155,279 @@ describe("Post/IdealSandboxDiagram", () => {
     fireEvent.click(elementNode(container, "approval"));
     expect(highlightedIds(container)).toEqual([]);
     expect(screen.getByText(GUIDE)).toBeTruthy();
+  });
+});
+
+const SCENARIO_IDS = [
+  "execute",
+  "approval-flow",
+  "record-flow",
+  "pause-resume",
+];
+
+function wrapperNode(container: HTMLElement): Element {
+  const node = container.querySelector("[data-selected-scenario]");
+  if (!node) throw new Error("wrapper not found");
+  return node;
+}
+
+function scenarioChip(container: HTMLElement, id: string): HTMLElement {
+  const node = container.querySelector<HTMLElement>(`[data-scenario='${id}']`);
+  if (!node) throw new Error(`scenario chip ${id} not found`);
+  return node;
+}
+
+function dimmedIds(container: HTMLElement): string[] {
+  return Array.from(container.querySelectorAll("[data-dimmed='true']")).map(
+    (n) => n.getAttribute("data-element-id") ?? "",
+  );
+}
+
+function mockMatchMedia(matches: boolean) {
+  const original = window.matchMedia;
+  Object.defineProperty(window, "matchMedia", {
+    configurable: true,
+    writable: true,
+    value: vi.fn((query: string) => ({
+      matches,
+      media: query,
+      onchange: null,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+      dispatchEvent: vi.fn(),
+    })),
+  });
+  return () => {
+    Object.defineProperty(window, "matchMedia", {
+      configurable: true,
+      writable: true,
+      value: original,
+    });
+  };
+}
+
+describe("Post/IdealSandboxDiagram scenario data", () => {
+  it("defines four scenarios with related elements and steps", () => {
+    expect(SCENARIOS.map((s) => s.id)).toEqual(SCENARIO_IDS);
+    expect(SCENARIOS.map((s) => s.label)).toEqual([
+      "通常の実行",
+      "承認が要る操作",
+      "記録",
+      "pause／resume",
+    ]);
+    expect(elementsForScenario("execute")).toEqual(["model", "gateway"]);
+    expect(elementsForScenario("approval-flow")).toEqual(["model", "approval"]);
+    expect(elementsForScenario("record-flow")).toEqual(["transcript", "log"]);
+    expect(elementsForScenario("pause-resume")).toEqual([
+      "workspace",
+      "lifecycle",
+    ]);
+    const elementIds = new Set(ELEMENTS.map((e) => e.id));
+    for (const s of SCENARIOS) {
+      expect(s.steps.length).toBeGreaterThanOrEqual(3);
+      expect(s.stepStarts).toHaveLength(s.steps.length);
+      for (const id of s.elements) expect(elementIds.has(id)).toBe(true);
+      const pathIds = new Set(s.paths.map((p) => p.id));
+      for (const m of s.motions) expect(pathIds.has(m.path)).toBe(true);
+    }
+  });
+
+  it("execute uses a separately coloured credential dot", () => {
+    const kinds = scenarioById("execute").motions.map((m) => m.kind);
+    expect(kinds).toContain("credential");
+    expect(kinds).toContain("normal");
+  });
+
+  it("pointAlong interpolates along a polyline", () => {
+    const pts = [
+      [0, 0],
+      [10, 0],
+      [10, 10],
+    ] as const;
+    expect(pointAlong(pts, 0)).toEqual([0, 0]);
+    expect(pointAlong(pts, 0.25)).toEqual([5, 0]);
+    expect(pointAlong(pts, 0.75)).toEqual([10, 5]);
+    expect(pointAlong(pts, 1)).toEqual([10, 10]);
+    expect(pointAlong(pts, 2)).toEqual([10, 10]);
+  });
+
+  it("scenarioFrame reports waiting only while stopped at the gate", () => {
+    const s = scenarioById("approval-flow");
+    const [from, to] = s.waiting ?? [0, 0];
+    expect(scenarioFrame(s, from - 1).waiting).toBe(false);
+    expect(scenarioFrame(s, from).waiting).toBe(true);
+    expect(scenarioFrame(s, from).step).toBe(1);
+    expect(scenarioFrame(s, to).waiting).toBe(false);
+    // 停止中のドットはゲートの中心（境界中心線 x=432）に留まる
+    expect(scenarioFrame(s, (from + to) / 2).dots[0]).toEqual([432, 320]);
+  });
+
+  it("scenarioFrame stacks log ticks up to the maximum", () => {
+    const s = scenarioById("record-flow");
+    const arrival = s.arrivalAt ?? 0;
+    expect(scenarioFrame(s, 0).ticks).toBe(0);
+    expect(scenarioFrame(s, arrival).ticks).toBe(1);
+    expect(scenarioFrame(s, s.duration + arrival).ticks).toBe(2);
+    expect(scenarioFrame(s, s.duration * 10 + arrival).ticks).toBe(
+      MAX_LOG_TICKS,
+    );
+  });
+});
+
+describe("Post/IdealSandboxDiagram scenarios", () => {
+  let restore: (() => void) | null = null;
+  afterEach(() => {
+    restore?.();
+    restore = null;
+  });
+
+  it("renders four scenario chips, none pressed initially", () => {
+    const { container } = render(<IdealSandboxDiagram />);
+    const group = screen.getByRole("group", { name: "シナリオの選択" });
+    expect(group.querySelectorAll("button[data-scenario]")).toHaveLength(4);
+    for (const id of SCENARIO_IDS) {
+      expect(scenarioChip(container, id).getAttribute("aria-pressed")).toBe(
+        "false",
+      );
+    }
+    expect(wrapperNode(container).getAttribute("data-selected-scenario")).toBe(
+      "",
+    );
+    expect(container.querySelectorAll("[data-flow-path]")).toHaveLength(0);
+  });
+
+  it("highlights related elements and shows steps when selected", () => {
+    const { container } = render(<IdealSandboxDiagram />);
+    fireEvent.click(scenarioChip(container, "execute"));
+    expect(
+      scenarioChip(container, "execute").getAttribute("aria-pressed"),
+    ).toBe("true");
+    expect(wrapperNode(container).getAttribute("data-selected-scenario")).toBe(
+      "execute",
+    );
+    expect(highlightedIds(container)).toEqual(["model", "gateway"]);
+    expect(dimmedIds(container)).toEqual([
+      "workspace",
+      "transcript",
+      "proxy",
+      "approval",
+      "log",
+      "lifecycle",
+      "limits",
+    ]);
+    for (const step of scenarioById("execute").steps) {
+      expect(screen.getByText(step)).toBeTruthy();
+    }
+    expect(screen.queryByText(GUIDE)).toBeNull();
+  });
+
+  it("clears the scenario when the same chip is clicked again", () => {
+    const { container } = render(<IdealSandboxDiagram />);
+    const chip = scenarioChip(container, "record-flow");
+    fireEvent.click(chip);
+    fireEvent.click(chip);
+    expect(chip.getAttribute("aria-pressed")).toBe("false");
+    expect(wrapperNode(container).getAttribute("data-selected-scenario")).toBe(
+      "",
+    );
+    expect(highlightedIds(container)).toEqual([]);
+    expect(dimmedIds(container)).toEqual([]);
+    expect(screen.getByText(GUIDE)).toBeTruthy();
+    expect(container.querySelectorAll("[data-flow-path]")).toHaveLength(0);
+  });
+
+  it("follows the selection when switching to another scenario", () => {
+    const { container } = render(<IdealSandboxDiagram />);
+    fireEvent.click(scenarioChip(container, "execute"));
+    fireEvent.click(scenarioChip(container, "pause-resume"));
+    expect(highlightedIds(container)).toEqual(["workspace", "lifecycle"]);
+    expect(
+      scenarioChip(container, "execute").getAttribute("aria-pressed"),
+    ).toBe("false");
+    expect(
+      scenarioChip(container, "pause-resume").getAttribute("aria-pressed"),
+    ).toBe("true");
+    expect(
+      screen.getByText("ライフサイクル管理側に退避する（pause）"),
+    ).toBeTruthy();
+    expect(
+      screen.queryByText("egress gateway が資格情報を注入する"),
+    ).toBeNull();
+    expect(
+      container.querySelectorAll("[data-flow-path='execute']"),
+    ).toHaveLength(0);
+    expect(
+      container.querySelectorAll("[data-flow-path='pause-resume']").length,
+    ).toBeGreaterThan(0);
+  });
+
+  it("keeps scenario and domain selection mutually exclusive", () => {
+    const { container } = render(<IdealSandboxDiagram />);
+    fireEvent.click(scenarioChip(container, "approval-flow"));
+    fireEvent.click(screen.getByRole("button", { name: "ネットワーク" }));
+    expect(wrapperNode(container).getAttribute("data-selected-scenario")).toBe(
+      "",
+    );
+    expect(
+      scenarioChip(container, "approval-flow").getAttribute("aria-pressed"),
+    ).toBe("false");
+    expect(highlightedIds(container)).toEqual(["proxy"]);
+    expect(container.querySelectorAll("[data-flow-path]")).toHaveLength(0);
+    expect(container.querySelectorAll("[data-flow-dot]")).toHaveLength(0);
+
+    fireEvent.click(scenarioChip(container, "record-flow"));
+    expect(
+      screen
+        .getByRole("button", { name: "ネットワーク" })
+        .getAttribute("aria-pressed"),
+    ).toBe("false");
+    expect(wrapperNode(container).getAttribute("data-selected-domain")).toBe(
+      "",
+    );
+    expect(highlightedIds(container)).toEqual(["transcript", "log"]);
+    expect(screen.queryByText("到達できるネットワークの宛先。")).toBeNull();
+  });
+
+  it("draws flow paths and animated dots for the selected scenario", () => {
+    const { container } = render(<IdealSandboxDiagram />);
+    expect(wrapperNode(container).getAttribute("data-motion")).toBe("animated");
+    fireEvent.click(scenarioChip(container, "execute"));
+    const paths = container.querySelectorAll("[data-flow-path='execute']");
+    expect(paths).toHaveLength(scenarioById("execute").paths.length);
+    for (const p of paths) expect(p.getAttribute("d")).toMatch(/^M /);
+    const dots = container.querySelectorAll("[data-flow-dot='execute']");
+    expect(dots).toHaveLength(scenarioById("execute").motions.length);
+    expect(
+      container.querySelectorAll("[data-dot-kind='credential']"),
+    ).toHaveLength(1);
+    expect(container.querySelector("[data-waiting='true']")).toBeNull();
+  });
+
+  it("shows static paths without dots under prefers-reduced-motion", () => {
+    restore = mockMatchMedia(true);
+    const { container } = render(<IdealSandboxDiagram />);
+    expect(wrapperNode(container).getAttribute("data-motion")).toBe("reduced");
+    expect(wrapperNode(container).getAttribute("data-playing")).toBe("false");
+    fireEvent.click(scenarioChip(container, "approval-flow"));
+    const paths = container.querySelectorAll(
+      "[data-flow-path='approval-flow']",
+    );
+    expect(paths.length).toBeGreaterThan(0);
+    for (const p of paths) {
+      expect(p.getAttribute("data-motion")).toBe("reduced");
+    }
+    expect(container.querySelectorAll("[data-flow-dot]")).toHaveLength(0);
+    expect(container.querySelector("[data-waiting='true']")).toBeNull();
+    for (const step of scenarioById("approval-flow").steps) {
+      expect(screen.getByText(step)).toBeTruthy();
+    }
+  });
+
+  it("stays animated when matchMedia does not match", () => {
+    restore = mockMatchMedia(false);
+    const { container } = render(<IdealSandboxDiagram />);
+    expect(wrapperNode(container).getAttribute("data-motion")).toBe("animated");
   });
 });
