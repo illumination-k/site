@@ -74,15 +74,27 @@ async function hydrateIslands() {
   const cmpTrees = document.querySelectorAll<HTMLElement>(
     "[data-island='cmp-tree']",
   );
-  if (cmpTrees.length === 0) return;
+  const setCoverPlaygrounds = document.querySelectorAll<HTMLElement>(
+    "[data-island='set-cover-playground']",
+  );
+  if (cmpTrees.length === 0 && setCoverPlaygrounds.length === 0) return;
 
-  const [{ createElement }, { hydrateRoot }, { CmpTree }] = await Promise.all([
+  const [
+    { createElement },
+    { hydrateRoot },
+    { CmpTree },
+    { SetCoverPlayground },
+  ] = await Promise.all([
     import("react"),
     import("react-dom/client"),
     import("@/features/articles/components/Post/CmpTree"),
+    import("@/features/articles/components/Post/SetCoverPlayground"),
   ]);
   for (const el of cmpTrees) {
     hydrateRoot(el, createElement(CmpTree));
+  }
+  for (const el of setCoverPlaygrounds) {
+    hydrateRoot(el, createElement(SetCoverPlayground));
   }
 }
 
