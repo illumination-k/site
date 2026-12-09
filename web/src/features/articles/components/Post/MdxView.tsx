@@ -9,8 +9,8 @@ import * as runtime from "react/jsx-runtime";
 
 import { CmpTreeIsland } from "./CmpTreeIsland";
 import { CodeBlock } from "./CodeBlock";
-import { ImageZoom } from "./ImageZoom";
 import { IdealSandboxDiagramIsland } from "./IdealSandboxDiagramIsland";
+import { ImageZoom } from "./ImageZoom";
 import { SetCoverPlaygroundIsland } from "./SetCoverPlaygroundIsland";
 import { Me, P5, P7, S5, S7, Seq, T7 } from "../Seq/Seq";
 
