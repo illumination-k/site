@@ -78,10 +78,10 @@ describe("kv-cache rowNote", () => {
       "入力は同じ → k, v 不変 ／ q は役目終了",
     );
     expect(rowNote(3, 3, 0, true)).toBeNull();
-    expect(rowNote(3, 3, 1, true)).toBe("＋ k, v を保存");
-    expect(rowNote(1, 3, 1, true)).toBe("step 1 で保存したまま");
-    expect(rowNote(1, 3, 2, true)).toBe("q₃ に読まれる");
-    expect(rowNote(3, 3, 2, true)).toBe("上の行の q には読まれない（×）");
+    expect(rowNote(3, 3, 1, true)).toBe("＋ k, v を列に保存");
+    expect(rowNote(1, 3, 1, true)).toBe("k, v は step 1 で保存したまま");
+    expect(rowNote(1, 3, 2, true)).toBe("新しい列は × で読まない");
+    expect(rowNote(3, 3, 2, true)).toBe("k₁ … k₃ を読む");
     expect(rowNote(1, 3, 4, true)).toBe("h も前のまま");
     expect(rowNote(4, 3, 2, true)).toBeNull();
   });
@@ -94,8 +94,7 @@ describe("kv-cache rowNote", () => {
   it("says that the next layer must recompute under bidirectional attention", () => {
     expect(rowNote(1, 3, 0, true, false)).toBe("入力は同じ → k, v 不変");
     expect(rowNote(2, 3, 0, true, false)).toBe("入力は同じ → k, v 不変");
-    expect(rowNote(1, 3, 2, true, false)).toBe("q₃ に読まれる");
-    expect(rowNote(3, 3, 2, true, false)).toBe("上の行の q にも読まれる");
+    expect(rowNote(1, 3, 2, true, false)).toBe("新しい列も読む → 重みが変わる");
     expect(rowNote(1, 3, 4, true, false)).toBe(
       "h が変わる → 次の層の k, v は作り直し",
     );
@@ -145,19 +144,24 @@ describe("kv-cache KvCacheAnimator", () => {
     fireEvent.click(screen.getByRole("button", { name: /brown/ }));
     const next = screen.getByRole("button", { name: "1 フェーズ進む" });
     for (let i = 0; i < 4; i++) fireEvent.click(next); // step 3, 加重和
-    // row j of the matrix: which queries read k_j, v_j
-    const keyRow = (j: number) =>
-      Array.from(
-        document.querySelectorAll(`[data-mask-row='${j}'] [data-mask]`),
-      ).map((el) => el.getAttribute("data-mask"));
-    expect(keyRow(1).slice(0, 4)).toEqual(["read", "read", "active", "none"]);
-    // the mask keeps q1, q2 from reading the new k3, v3
-    expect(keyRow(3).slice(0, 4)).toEqual([
-      "blocked",
-      "blocked",
+    // rows are queries, columns are keys/values (softmax(QK^T)V)
+    const cells = (pick: (i: number, j: number) => boolean) =>
+      Array.from(document.querySelectorAll("[data-mask-cell]"))
+        .filter((el) => {
+          const [i, j] = (el.getAttribute("data-mask-cell") ?? "").split(",");
+          return pick(Number(i), Number(j));
+        })
+        .map((el) => el.getAttribute("data-mask"));
+    // q3 reads k1 … k3
+    expect(cells((i, j) => i === 3 && j <= 4)).toEqual([
+      "active",
+      "active",
       "active",
       "none",
     ]);
+    // the mask keeps q1, q2 from reading the new column k3, v3
+    const newColumn = () => cells((i, j) => j === 3 && i <= 4);
+    expect(newColumn()).toEqual(["blocked", "blocked", "active", "none"]);
     expect(rowStates("data-h-state").slice(0, 3)).toEqual([
       "kept",
       "kept",
@@ -165,7 +169,7 @@ describe("kv-cache KvCacheAnimator", () => {
     ]);
 
     fireEvent.click(screen.getByRole("button", { name: "双方向" }));
-    expect(keyRow(3).slice(0, 4)).toEqual(["leak", "leak", "active", "none"]);
+    expect(newColumn()).toEqual(["leak", "leak", "active", "none"]);
     expect(rowStates("data-h-state").slice(0, 3)).toEqual([
       "changed",
       "changed",
