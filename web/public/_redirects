@@ -1,0 +1,97 @@
+# Cloudflare Pages redirects.
+#
+# Before the 2026-04 site migration, locale-less URLs (/techblog/...) served the
+# Japanese pages. They now live under /ja/..., so 301 the old URLs there to
+# recover inbound links and search traffic.
+#
+# Order matters (first match wins): exact matches -> deeper paths -> shallower paths.
+# Intentionally NOT redirected: /paperstream/* (retired feature; keep 404 to avoid
+# soft 404s), / (handled by index page), /rss/* (unchanged paths).
+
+# Tag network (must precede /techblog/tag/:tag)
+/techblog/tag/network     /ja/techblog/tag/network     301
+
+# Posts and tag listings
+# Posts: exact rules only (no placeholder), covering every current Japanese
+# post. Search Console saw 73 legacy post UUIDs (2025-12 to 2026-04); 43 of
+# them are among the 59 below, and the other 30 articles were deleted before
+# the migration, so they intentionally stay 404 instead of 301 -> 404.
+/techblog/post/01263c78-60fe-422c-974f-2c34b95db42e  /ja/techblog/post/01263c78-60fe-422c-974f-2c34b95db42e  301
+/techblog/post/0406d898-77e7-493d-98ae-71b33b326a9a  /ja/techblog/post/0406d898-77e7-493d-98ae-71b33b326a9a  301
+/techblog/post/07317ec6-015a-465d-9461-eb639f4c49e2  /ja/techblog/post/07317ec6-015a-465d-9461-eb639f4c49e2  301
+/techblog/post/081ab3f4-4203-4520-b5ad-4a91de58950f  /ja/techblog/post/081ab3f4-4203-4520-b5ad-4a91de58950f  301
+/techblog/post/0b64ccc8-009a-4413-b51c-70a9565c37fa  /ja/techblog/post/0b64ccc8-009a-4413-b51c-70a9565c37fa  301
+/techblog/post/0c210e72-ae96-42ab-a2fb-0acfad4ab316  /ja/techblog/post/0c210e72-ae96-42ab-a2fb-0acfad4ab316  301
+/techblog/post/0f2daab3-6590-46a9-976d-7e9565eade24  /ja/techblog/post/0f2daab3-6590-46a9-976d-7e9565eade24  301
+/techblog/post/198bf005-b169-4992-8ad5-667f594d84e0  /ja/techblog/post/198bf005-b169-4992-8ad5-667f594d84e0  301
+/techblog/post/1c2d022d-dabc-4a33-9483-0faecba52618  /ja/techblog/post/1c2d022d-dabc-4a33-9483-0faecba52618  301
+/techblog/post/1d48b512-6f5d-41ff-8437-15554feb70a4  /ja/techblog/post/1d48b512-6f5d-41ff-8437-15554feb70a4  301
+/techblog/post/1e25178b-a7d5-499a-b05f-80c0f57c16f2  /ja/techblog/post/1e25178b-a7d5-499a-b05f-80c0f57c16f2  301
+/techblog/post/1f8bac44-be7d-421e-9987-1b91b438eb04  /ja/techblog/post/1f8bac44-be7d-421e-9987-1b91b438eb04  301
+/techblog/post/2765c476-939f-4f14-8520-83dd3dd2ada2  /ja/techblog/post/2765c476-939f-4f14-8520-83dd3dd2ada2  301
+/techblog/post/27f1e7bc-f4ba-42ea-bac7-0a06c71362c7  /ja/techblog/post/27f1e7bc-f4ba-42ea-bac7-0a06c71362c7  301
+/techblog/post/2c08013b-16b6-4f30-8056-06923dc8ce60  /ja/techblog/post/2c08013b-16b6-4f30-8056-06923dc8ce60  301
+/techblog/post/2e78a536-3dc2-4a4f-81aa-5f20e1db76a1  /ja/techblog/post/2e78a536-3dc2-4a4f-81aa-5f20e1db76a1  301
+/techblog/post/3099116e-7460-47b8-8ce2-1d68a4c46661  /ja/techblog/post/3099116e-7460-47b8-8ce2-1d68a4c46661  301
+/techblog/post/36e37a39-85f5-470b-b142-8a7882c4c310  /ja/techblog/post/36e37a39-85f5-470b-b142-8a7882c4c310  301
+/techblog/post/37b8d936-c016-4aa0-bca6-9fe1e44ee901  /ja/techblog/post/37b8d936-c016-4aa0-bca6-9fe1e44ee901  301
+/techblog/post/394cb7ac-a95e-481b-9ece-c1410f5582df  /ja/techblog/post/394cb7ac-a95e-481b-9ece-c1410f5582df  301
+/techblog/post/3c6ce746-bee5-461d-afca-17969c0281fd  /ja/techblog/post/3c6ce746-bee5-461d-afca-17969c0281fd  301
+/techblog/post/3ebbaf5d-47c3-42a4-b85e-166b099b5a1f  /ja/techblog/post/3ebbaf5d-47c3-42a4-b85e-166b099b5a1f  301
+/techblog/post/42a992f4-83ad-4b68-8df0-400727d82205  /ja/techblog/post/42a992f4-83ad-4b68-8df0-400727d82205  301
+/techblog/post/460e0d7f-5fef-434f-a6e0-1eea3b9f365f  /ja/techblog/post/460e0d7f-5fef-434f-a6e0-1eea3b9f365f  301
+/techblog/post/4b7129dc-69f0-4458-ba47-1c8e269c6dcb  /ja/techblog/post/4b7129dc-69f0-4458-ba47-1c8e269c6dcb  301
+/techblog/post/4d26c56d-bf49-467a-a34c-f9f7f540bff1  /ja/techblog/post/4d26c56d-bf49-467a-a34c-f9f7f540bff1  301
+/techblog/post/5483c0e5-9b17-43d3-aa07-dfaeae1846f8  /ja/techblog/post/5483c0e5-9b17-43d3-aa07-dfaeae1846f8  301
+/techblog/post/58d811be-4bcd-498f-baaf-f67abe61794d  /ja/techblog/post/58d811be-4bcd-498f-baaf-f67abe61794d  301
+/techblog/post/61427e60-48c8-480b-bdbf-b5f846149c3a  /ja/techblog/post/61427e60-48c8-480b-bdbf-b5f846149c3a  301
+/techblog/post/65c054ed-bee1-46df-b849-9a7f92ac6d6c  /ja/techblog/post/65c054ed-bee1-46df-b849-9a7f92ac6d6c  301
+/techblog/post/6d75c101-9f84-4208-986c-605b5298a4ad  /ja/techblog/post/6d75c101-9f84-4208-986c-605b5298a4ad  301
+/techblog/post/70eed700-3462-4870-b781-8ea552d35703  /ja/techblog/post/70eed700-3462-4870-b781-8ea552d35703  301
+/techblog/post/775c40c2-e834-406f-bcc6-98fc359cc223  /ja/techblog/post/775c40c2-e834-406f-bcc6-98fc359cc223  301
+/techblog/post/7ff96bd4-843a-4eec-ace7-2f36b32507fe  /ja/techblog/post/7ff96bd4-843a-4eec-ace7-2f36b32507fe  301
+/techblog/post/80f0dad5-5ede-4e2a-950e-44350e6571b8  /ja/techblog/post/80f0dad5-5ede-4e2a-950e-44350e6571b8  301
+/techblog/post/8158f0c1-11fa-43d8-904f-f34bdf799bc9  /ja/techblog/post/8158f0c1-11fa-43d8-904f-f34bdf799bc9  301
+/techblog/post/81d49268-b6d1-490e-8210-a0a13cff2e88  /ja/techblog/post/81d49268-b6d1-490e-8210-a0a13cff2e88  301
+/techblog/post/8359beab-daec-4977-a8cf-d2064cbed808  /ja/techblog/post/8359beab-daec-4977-a8cf-d2064cbed808  301
+/techblog/post/8ec82480-1a64-410f-b734-a2c82a51ba16  /ja/techblog/post/8ec82480-1a64-410f-b734-a2c82a51ba16  301
+/techblog/post/9abd32f9-d55f-49d3-96c0-f851080bd301  /ja/techblog/post/9abd32f9-d55f-49d3-96c0-f851080bd301  301
+/techblog/post/9b02e1bd-d793-4216-ae52-fe193e53b253  /ja/techblog/post/9b02e1bd-d793-4216-ae52-fe193e53b253  301
+/techblog/post/9da1ffd1-a76f-410b-a2d9-a44bb98b1f88  /ja/techblog/post/9da1ffd1-a76f-410b-a2d9-a44bb98b1f88  301
+/techblog/post/9f833f29-019d-447c-af34-caf44abc5132  /ja/techblog/post/9f833f29-019d-447c-af34-caf44abc5132  301
+/techblog/post/a8d47ac4-2e5f-4de6-adfd-c82ae90c85d8  /ja/techblog/post/a8d47ac4-2e5f-4de6-adfd-c82ae90c85d8  301
+/techblog/post/ba9eb27a-e56c-4e44-924f-4b921ef3e222  /ja/techblog/post/ba9eb27a-e56c-4e44-924f-4b921ef3e222  301
+/techblog/post/be25bb0f-7578-4206-80f5-0745174a0ef7  /ja/techblog/post/be25bb0f-7578-4206-80f5-0745174a0ef7  301
+/techblog/post/be2a3bba-070f-48fc-bcf2-38331e6a633a  /ja/techblog/post/be2a3bba-070f-48fc-bcf2-38331e6a633a  301
+/techblog/post/c2954724-d9a1-460e-94ee-8fcd92d8ec77  /ja/techblog/post/c2954724-d9a1-460e-94ee-8fcd92d8ec77  301
+/techblog/post/c74c30d5-f98b-45f1-af7d-e7e612184742  /ja/techblog/post/c74c30d5-f98b-45f1-af7d-e7e612184742  301
+/techblog/post/d25f2fac-eda2-4f52-8a33-4d772c21ce06  /ja/techblog/post/d25f2fac-eda2-4f52-8a33-4d772c21ce06  301
+/techblog/post/da91fbca-0240-45b9-b299-faddaae28346  /ja/techblog/post/da91fbca-0240-45b9-b299-faddaae28346  301
+/techblog/post/dbb49f31-2bca-4a97-857e-a1d7a95b645d  /ja/techblog/post/dbb49f31-2bca-4a97-857e-a1d7a95b645d  301
+/techblog/post/e02e94e5-ca5b-469a-adf8-0d546b7aea48  /ja/techblog/post/e02e94e5-ca5b-469a-adf8-0d546b7aea48  301
+/techblog/post/e8a7e7dc-b6c4-4d22-a62e-7c58d529b619  /ja/techblog/post/e8a7e7dc-b6c4-4d22-a62e-7c58d529b619  301
+/techblog/post/e9fddba1-114a-4f95-8ac9-0bda49a05a49  /ja/techblog/post/e9fddba1-114a-4f95-8ac9-0bda49a05a49  301
+/techblog/post/ea7cfff1-676a-4f54-8cf0-2e66fd27ae2c  /ja/techblog/post/ea7cfff1-676a-4f54-8cf0-2e66fd27ae2c  301
+/techblog/post/f017dc98-1077-444b-8010-5bf95cf0b0c3  /ja/techblog/post/f017dc98-1077-444b-8010-5bf95cf0b0c3  301
+/techblog/post/fa046ad1-872c-48e3-8350-da50f0b88a9d  /ja/techblog/post/fa046ad1-872c-48e3-8350-da50f0b88a9d  301
+/techblog/post/fb2efb0b-1ca6-48e5-983d-c425d5783598  /ja/techblog/post/fb2efb0b-1ca6-48e5-983d-c425d5783598  301
+/techblog/tag/:tag/:page  /ja/techblog/tag/:tag/:page  301
+/techblog/tag/:tag        /ja/techblog/tag/:tag/1      301
+
+# Index pages are listed explicitly instead of /techblog/:page, so a placeholder
+# cannot swallow other /techblog/* paths (e.g. images in public/techblog/).
+# Add a line here if the index grows beyond 6 pages.
+/techblog/1               /ja/techblog/1               301
+/techblog/2               /ja/techblog/2               301
+/techblog/3               /ja/techblog/3               301
+/techblog/4               /ja/techblog/4               301
+/techblog/5               /ja/techblog/5               301
+/techblog/6               /ja/techblog/6               301
+/techblog                 /ja/techblog/1               301
+/techblog/tag             /ja/techblog/tag             301
+
+# Static pages
+/profile                  /ja/profile                  301
+/oss                      /ja/oss                      301
+/disclaimer               /ja/disclaimer               301
+/privacy-policy           /ja/privacy-policy           301
