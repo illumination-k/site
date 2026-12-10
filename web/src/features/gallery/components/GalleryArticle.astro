@@ -23,7 +23,7 @@ const metadata = generateGalleryEntryMetadata(entry);
 <BaseLayout locale={locale} metadata={metadata}>
   <div
     class={css({
-      maxW: "5xl",
+      maxW: "6xl",
       mx: "auto",
       px: { base: 4, md: 8 },
       py: { base: 6, md: 10 },
@@ -41,7 +41,7 @@ const metadata = generateGalleryEntryMetadata(entry);
       </a>
     </nav>
 
-    <header class={css({ mb: 6 })} lang={contentLocale}>
+    <header class={css({ mb: 5 })} lang={contentLocale}>
       <p
         class={css({
           fontSize: "xs",
@@ -116,8 +116,44 @@ const metadata = generateGalleryEntryMetadata(entry);
       )}
     </header>
 
-    <article lang={contentLocale} class={galleryProse}>
-      <slot />
-    </article>
+    <!-- 主役: 可視化 -->
+    <div lang={contentLocale}>
+      <slot name="stage" />
+    </div>
+
+    <!-- 従: 解説 -->
+    <section
+      lang={contentLocale}
+      aria-labelledby="gallery-notes"
+      class={css({
+        maxW: "3xl",
+        mx: "auto",
+        mt: { base: 12, md: 16 },
+        pt: 6,
+        borderTopWidth: 1,
+        borderTopColor: "border.default",
+      })}
+    >
+      <p
+        id="gallery-notes"
+        class={css({
+          fontSize: "xs",
+          fontWeight: "bold",
+          letterSpacing: "0.08em",
+          color: "text.tertiary",
+          textTransform: "uppercase",
+        })}
+      >
+        Notes / 解説
+      </p>
+      <article
+        class:list={[
+          galleryProse,
+          css({ fontSize: "sm", color: "text.secondary" }),
+        ]}
+      >
+        <slot />
+      </article>
+    </section>
   </div>
 </BaseLayout>

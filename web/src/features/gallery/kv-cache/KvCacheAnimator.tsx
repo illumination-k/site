@@ -12,27 +12,28 @@ import {
   type AttentionStep,
   DIM,
   type ToyModel,
-  attentionScoresAt,
   attentionStep,
   buildToyModel,
-  cumulativeAttentionScores,
   cumulativeKvProjections,
   kvProjectionsAt,
 } from "./model";
 
 /**
- * KvCacheAnimator — 自己回帰デコードを 1 トークンずつ再生し、
- * K/V キャッシュがどう伸びるか・キャッシュがないと何を作り直すことになるかを
- * 並べて見せる。
+ * KvCacheAnimator — 自己回帰デコードを 1 トークンずつ再生する。
+ *
+ * 主役は Q / K / V をトークンごとの行で横に並べた 1 枚の表。ステップが
+ * 進むたびに Q は「その行だけ」が光って前の行は捨てられ、K と V は行が
+ * 積み上がって残り続ける。この対比で「K, V は保存して使い回し、Q は毎回
+ * 入れ替わる」ことを見せる。
  *
  * 表示している数値はすべて `model.ts` の玩具モデル（1 層・1 ヘッド・d = 4）の
  * 実際の計算結果。描画は素の HTML + PandaCSS で、依存は増やさない。
  */
 
 export const PHASES = [
-  { id: "project", label: "射影" },
-  { id: "append", label: "キャッシュに追加" },
-  { id: "score", label: "スコア" },
+  { id: "project", label: "q, k, v を作る" },
+  { id: "append", label: "k, v を保存" },
+  { id: "score", label: "q · k" },
   { id: "softmax", label: "softmax" },
   { id: "output", label: "加重和" },
 ] as const;
@@ -40,13 +41,13 @@ export const PHASES = [
 const PHASE_COUNT = PHASES.length;
 
 /** 1 フェーズあたりの再生時間（ms、速度 1x のとき）。 */
-const BASE_INTERVAL = 1500;
+const BASE_INTERVAL = 1600;
 
 const SPEEDS = [0.5, 1, 2] as const;
 
 export type RowState = "future" | "pending" | "new" | "cached" | "recompute";
 
-/** K/V テーブルの行 i（1 始まり）の状態。 */
+/** K/V 列の行 i（1 始まり）の状態。 */
 export function rowState(
   i: number,
   step: number,
@@ -58,23 +59,24 @@ export function rowState(
   return useCache ? "cached" : "recompute";
 }
 
-export type MatrixCellState =
-  "masked" | "future" | "past" | "current" | "recompute";
+export type QueryState =
+  "future" | "current" | "leaving" | "discarded" | "recompute";
 
-/** 注意行列のセル (クエリ i, キー j) の状態。 */
-export function matrixCellState(
+/**
+ * Q 列の行 i の状態。Q は現在のトークンの 1 行しか使わない。
+ * キャッシュありでは過去の q は捨てられ（直前の 1 行は消えていく様子を
+ * 見せる）、キャッシュなしでは使わないのに作り直される。
+ */
+export function queryState(
   i: number,
-  j: number,
   step: number,
   phase: number,
   useCache: boolean,
-): MatrixCellState {
-  if (j > i) return "masked";
+): QueryState {
   if (i > step) return "future";
-  const computedThisStep = phase >= 2;
-  if (i === step) return computedThisStep ? "current" : "future";
-  if (!useCache && computedThisStep) return "recompute";
-  return "past";
+  if (i === step) return "current";
+  if (!useCache) return "recompute";
+  return i === step - 1 && phase === 0 ? "leaving" : "discarded";
 }
 
 function fmt(x: number, digits = 2): string {
@@ -100,19 +102,9 @@ const panel = css({
   borderWidth: 1,
   borderColor: "border.default",
   rounded: "xl",
-  p: { base: 3, md: 4 },
+  py: { base: 2, md: 4 },
+  px: { base: 1.5, sm: 3, md: 4 },
   minW: 0,
-});
-
-const panelTitle = css({
-  fontSize: "sm",
-  fontWeight: "bold",
-  color: "text.primary",
-  mb: 2,
-  display: "flex",
-  alignItems: "center",
-  gap: 2,
-  flexWrap: "wrap",
 });
 
 const button = css({
@@ -139,6 +131,14 @@ const button = css({
   _focusVisible: { outline: "2px solid", outlineColor: "accent.primary" },
 });
 
+const primaryButton = css({
+  bg: "accent.primary",
+  borderColor: "accent.primary",
+  color: "bg.surface",
+  fontWeight: "bold",
+  _hover: { bg: "accent.hover", color: "bg.surface" },
+});
+
 const segment = css({
   px: 3,
   py: 1.5,
@@ -155,8 +155,9 @@ const segment = css({
 });
 
 const cellBase = css({
-  w: { base: "2.6rem", md: "2.9rem" },
-  h: 7,
+  // 狭い画面では数値を省いた色ブロックにして、Q / K / V を一画面に収める。
+  w: { base: "1.05rem", sm: "2.3rem", md: "2.6rem" },
+  h: { base: 5, sm: 7 },
   display: "inline-flex",
   alignItems: "center",
   justifyContent: "center",
@@ -165,7 +166,7 @@ const cellBase = css({
   rounded: "sm",
   borderWidth: 1,
   color: "text.primary",
-  transition: "all",
+  transition: "background, border-color, opacity",
   transitionDuration: "normal",
   fontVariantNumeric: "tabular-nums",
 });
@@ -181,111 +182,78 @@ const roleSwatch = {
   q: css({ bg: "gallery.q" }),
   k: css({ bg: "gallery.k" }),
   v: css({ bg: "gallery.v" }),
-  x: css({ bg: "text.tertiary" }),
 };
 
-const rowStyles: Record<RowState, string> = {
-  future: css({
-    opacity: 0.25,
-    "& [data-cell]": {
-      borderStyle: "dashed",
-      bg: "transparent",
-      color: "transparent",
-    },
-  }),
-  pending: css({
-    opacity: 0.5,
-    "& [data-cell]": {
-      borderStyle: "dashed",
-      bg: "transparent",
-      color: "transparent",
-    },
-  }),
-  new: css({
-    animation: "fadeInUp 0.4s ease-out",
-    _motionReduce: { animation: "none" },
-    "& [data-cell]": { borderWidth: 2 },
-  }),
-  cached: css({ "& [data-cell]": { opacity: 0.75 } }),
-  recompute: css({
-    "& [data-cell]": {
-      borderColor: "gallery.recompute",
-      bg: "gallery.recompute/15",
-    },
-  }),
-};
+const ghostCell = css({
+  borderStyle: "dashed",
+  borderColor: "border.default",
+  bg: "transparent",
+  color: "transparent",
+});
 
-const matrixCellStyles: Record<MatrixCellState, string> = {
-  masked: css({
-    bg: "bg.elevated",
-    backgroundImage:
-      "repeating-linear-gradient(45deg, transparent 0 3px, rgba(148,163,184,0.35) 3px 4px)",
-  }),
-  future: css({
-    borderWidth: 1,
-    borderStyle: "dashed",
-    borderColor: "border.default",
-  }),
-  past: css({ bg: "text.tertiary/30" }),
-  current: css({ bg: "gallery.q" }),
-  recompute: css({ bg: "gallery.recompute" }),
-};
+const recomputeCell = css({
+  borderColor: "gallery.recompute",
+  bg: "gallery.recompute/15",
+});
+
+const noMotion = { _motionReduce: { animation: "none" } } as const;
+
+/** 新しい q が現れる。 */
+const qEnter = css({
+  animation: "galleryQEnter 0.6s ease-out",
+  borderWidth: 2,
+  ...noMotion,
+});
+
+/** 直前の q が消えていく。 */
+const qLeave = css({
+  animation: "galleryQLeave 1s ease-in forwards",
+  textDecoration: "line-through",
+  ...noMotion,
+});
+
+/** k, v がキャッシュに滑り込む。 */
+const kvEnter = css({
+  animation: "galleryKvEnter 0.7s cubic-bezier(0.2, 0.8, 0.2, 1)",
+  borderWidth: 2,
+  ...noMotion,
+});
+
+/** 狭い画面では省く列（スコア・重み・状態）。 */
+const wideOnly = css({ hideBelow: "sm" });
+
+const badge = css({
+  display: "inline-flex",
+  alignItems: "center",
+  px: 1.5,
+  py: 0.5,
+  rounded: "full",
+  fontSize: "2xs",
+  whiteSpace: "nowrap",
+  borderWidth: 1,
+});
 
 // ---------------------------------------------------------------- parts
 
-function VectorRow({
+function Cells({
   values,
-  role,
+  className,
+  show = true,
 }: {
   values: readonly number[];
-  role: keyof typeof roleCell;
+  className: string;
+  show?: boolean;
 }) {
   return (
     <span className={css({ display: "inline-flex", gap: 1 })}>
       {values.map((v, j) => (
-        <span key={j} data-cell className={cx(cellBase, roleCell[role])}>
-          {fmt(v, 1)}
+        <span key={j} className={cx(cellBase, className)}>
+          <span className={css({ hideBelow: "sm" })}>
+            {show ? fmt(v, 1) : ""}
+          </span>
         </span>
       ))}
     </span>
-  );
-}
-
-function LabeledVector({
-  label,
-  values,
-  role,
-  dimmed = false,
-}: {
-  label: ReactNode;
-  values: readonly number[];
-  role: keyof typeof roleCell;
-  dimmed?: boolean;
-}) {
-  return (
-    <div
-      className={css({
-        display: "flex",
-        alignItems: "center",
-        gap: 2,
-        transition: "opacity",
-        transitionDuration: "normal",
-      })}
-      style={{ opacity: dimmed ? 0.3 : 1 }}
-    >
-      <span
-        className={css({
-          w: 9,
-          textAlign: "right",
-          fontSize: "sm",
-          color: "text.primary",
-          flexShrink: 0,
-        })}
-      >
-        {label}
-      </span>
-      <VectorRow values={values} role={role} />
-    </div>
   );
 }
 
@@ -439,52 +407,67 @@ function phaseCaption(
   const tri = (t * (t + 1)) / 2;
   switch (phase) {
     case 0:
-      if (useCache) {
+      if (!useCache) {
         return (
           <>
-            {"新しいトークン "}
-            <Sym base="x" sub={t} />
-            {" だけに "}
-            <Sym base="W" sub="Q" />, <Sym base="W" sub="K" />,{" "}
-            <Sym base="W" sub="V" />
-            {" を掛けて "}
-            <Sym base="q" sub={t} />, <Sym base="k" sub={t} />,{" "}
-            <Sym base="v" sub={t} />
-            {t === 1
-              ? " を作る。最初のトークンなのでキャッシュはまだ空。"
-              : ` を作る。過去 ${t - 1} トークン分の k, v はキャッシュにあるので計算しない。`}
+            {"キャッシュがないので、"}
+            <Sym base="x" sub={1} /> … <Sym base="x" sub={t} />
+            {` の ${t} トークンすべてから q, k, v を作り直す（オレンジ）。過去の k, v は前のステップと同じ値で、過去の q はそもそも使わない。`}
+          </>
+        );
+      }
+      if (t === 1) {
+        return (
+          <>
+            {"最初のトークン "}
+            <Sym base="x" sub={1} />
+            {" から "}
+            <Sym base="q" sub={1} />, <Sym base="k" sub={1} />,{" "}
+            <Sym base="v" sub={1} />
+            {" を作る。キャッシュはまだ空。"}
           </>
         );
       }
       return (
         <>
-          {"キャッシュがないので、"}
-          <Sym base="x" sub={1} /> … <Sym base="x" sub={t} />
-          {` の ${t} トークンすべてについて k, v を作り直す（オレンジの行）。前のステップと同じ値をもう一度計算している。`}
+          {"新しいトークン "}
+          <Sym base="x" sub={t} />
+          {" だけから "}
+          <Sym base="q" sub={t} />, <Sym base="k" sub={t} />,{" "}
+          <Sym base="v" sub={t} />
+          {" を作る。Q 列では "}
+          <Sym base="q" sub={t - 1} />
+          {" が消えて "}
+          <Sym base="q" sub={t} />
+          {` に入れ替わる。K, V 列の ${t - 1} 行は前のステップから残ったまま。`}
         </>
       );
     case 1:
-      if (useCache) {
-        return (
-          <>
-            <Sym base="k" sub={t} />, <Sym base="v" sub={t} />
-            {` をキャッシュの末尾に追加する。キャッシュは ${t} 行になり、以後この行は二度と計算しない。`}
-          </>
-        );
+      if (!useCache) {
+        return `作り直した ${t} 行の K, V を一時的に使う。このステップが終わると捨てられ、次のステップでまた作り直す。`;
       }
-      return `作り直した ${t} 行の K, V を一時的に保持する。このステップが終わると捨てられ、次のステップでまた作り直す。`;
+      return (
+        <>
+          <Sym base="k" sub={t} />, <Sym base="v" sub={t} />
+          {` を K, V キャッシュの末尾に保存する（${t} 行目）。`}
+          <Sym base="q" sub={t} />
+          {" は保存しない。次のステップでは別の q を使うから。"}
+        </>
+      );
     case 2:
-      if (useCache) {
-        return (
-          <>
-            {"スコア "}
-            <Sym base="s" sub="i" /> = <Sym base="q" sub={t} />·
-            <Sym base="k" sub="i" /> / √<i>d</i>
-            {` を ${t} 個計算する。注意行列のうち計算するのは最終行（紫）だけ。`}
-          </>
-        );
+      if (!useCache) {
+        return `プレフィックス全体をフォワードし直すので、過去の q も含めて注意行列の下三角 ${tri} 個を全部計算する。使うのは最終行だけ。`;
       }
-      return `プレフィックス全体をフォワードし直すので、注意行列の下三角 ${tri} 個を全部計算する。使うのは最終行だけで、オレンジの行は捨てられる。`;
+      return (
+        <>
+          {"いまの "}
+          <Sym base="q" sub={t} />
+          {` 1 本を、保存済みの k₁ … k${toSub(t)} の ${t} 本すべてと掛け合わせる：`}
+          <Sym base="s" sub="i" /> = <Sym base="q" sub={t} />·
+          <Sym base="k" sub="i" /> / √<i>d</i>
+          {"。"}
+        </>
+      );
     case 3:
       return (
         <>
@@ -498,130 +481,279 @@ function phaseCaption(
     default:
       return (
         <>
-          {"出力 "}
+          {"保存済みの V を重み付きで足し合わせて出力 "}
           <Sym base="o" sub={t} /> = Σ <Sym base="a" sub="i" />
           <Sym base="v" sub="i" />
-          {" を求めて次の層へ渡す。最終層ならここから次トークンを予測する。"}
+          {" を得る。"}
           {useCache
-            ? "キャッシュあり・なしで出力は完全に一致する。"
+            ? "キャッシュありでも、なしと完全に同じ値になる。"
             : "結果はキャッシュありと同じだが、計算量が違う。"}
         </>
       );
   }
 }
 
-function KvTable({
-  kind,
+const SUBSCRIPTS = "₀₁₂₃₄₅₆₇₈₉";
+function toSub(n: number): string {
+  return String(n)
+    .split("")
+    .map((d) => SUBSCRIPTS[Number(d)])
+    .join("");
+}
+
+function ColumnHeader({
+  role,
+  title,
+  note,
+}: {
+  role: "q" | "k" | "v";
+  title: string;
+  note: string;
+}) {
+  return (
+    <span className={css({ display: "grid", gap: 0.5, pb: 1 })}>
+      <span
+        className={css({
+          display: "inline-flex",
+          alignItems: "center",
+          gap: { base: 1, sm: 1.5 },
+          fontSize: { base: "xs", sm: "sm" },
+          fontWeight: "bold",
+          color: "text.primary",
+          whiteSpace: "nowrap",
+        })}
+      >
+        <span
+          aria-hidden="true"
+          className={cx(
+            css({ w: 2.5, h: 2.5, rounded: "sm" }),
+            roleSwatch[role],
+          )}
+        />
+        {title}
+      </span>
+      <span
+        className={css({
+          fontSize: "2xs",
+          color: "text.secondary",
+          whiteSpace: { base: "normal", sm: "nowrap" },
+          maxW: { base: "5.5rem", sm: "none" },
+          lineHeight: "1.3",
+        })}
+      >
+        {note}
+      </span>
+    </span>
+  );
+}
+
+/**
+ * Q / K / V をトークンごとの行で横に並べた表。この可視化の主役。
+ */
+function QkvTable({
   model,
   step,
   phase,
   useCache,
   attention,
 }: {
-  kind: "k" | "v";
   model: ToyModel;
   step: number;
   phase: number;
   useCache: boolean;
   attention: AttentionStep;
 }) {
-  const rows = kind === "k" ? model.keys : model.values;
-  const title =
-    kind === "k"
-      ? useCache
-        ? "K キャッシュ"
-        : "K（毎ステップ作り直す）"
-      : useCache
-        ? "V キャッシュ"
-        : "V（毎ステップ作り直す）";
-  const extraHeader = kind === "k" ? "スコア s" : "重み a";
+  const storedRows = phase === 0 ? step - 1 : step;
+  const rowLabel = css({
+    fontFamily: "mono",
+    fontSize: { base: "2xs", sm: "xs" },
+    textAlign: "right",
+    whiteSpace: "nowrap",
+  });
+  const mono = css({
+    fontFamily: "mono",
+    fontSize: "2xs",
+    color: "text.primary",
+    fontVariantNumeric: "tabular-nums",
+    whiteSpace: "nowrap",
+  });
 
   return (
-    <section className={panel} data-area={kind} aria-label={title}>
-      <h4 className={panelTitle}>
-        <span
-          aria-hidden="true"
-          className={cx(
-            css({ w: 2.5, h: 2.5, rounded: "sm" }),
-            roleSwatch[kind],
-          )}
-        />
-        {title}
-        <span
-          className={css({
-            fontWeight: "normal",
-            color: "text.tertiary",
-            fontSize: "xs",
-          })}
-        >
-          {Math.min(step, rows.length) - (phase === 0 ? 1 : 0)} × {DIM}
-        </span>
-      </h4>
-      <div className={css({ overflowX: "auto" })}>
+    <section
+      className={panel}
+      aria-label="Q, K, V の表"
+      data-testid="qkv-table"
+    >
+      <div className={css({ overflowX: "auto", pb: 1 })}>
         <div
           className={css({
             display: "grid",
-            gridTemplateColumns: "auto auto minmax(4.5rem, 1fr)",
+            gridTemplateColumns: {
+              base: "auto auto auto auto",
+              sm: "auto auto auto minmax(3rem, auto) auto minmax(5rem, auto) auto",
+            },
             alignItems: "center",
-            columnGap: 2,
-            rowGap: 1,
+            columnGap: { base: 1.5, md: 3 },
+            rowGap: { base: 0.5, sm: 1 },
             minW: "max-content",
           })}
         >
+          {/* header */}
           <span />
-          <span className={css({ fontSize: "2xs", color: "text.tertiary" })}>
-            {kind === "k" ? <Sym base="k" sub="i" /> : <Sym base="v" sub="i" />}
+          <ColumnHeader
+            role="q"
+            title="Q"
+            note={useCache ? "毎ステップ入れ替わる" : "毎回全部作り直す"}
+          />
+          <ColumnHeader
+            role="k"
+            title={useCache ? "K キャッシュ" : "K（作り直し）"}
+            note={
+              useCache
+                ? `保存して再利用（${storedRows} 行）`
+                : "毎回全部作り直す"
+            }
+          />
+          <span
+            className={cx(
+              wideOnly,
+              css({ fontSize: "xs", color: "text.secondary" }),
+            )}
+          >
+            {phase >= 2 ? (
+              <>
+                <Sym base="q" sub={step} />·<Sym base="k" sub="i" />
+              </>
+            ) : (
+              ""
+            )}
           </span>
-          <span className={css({ fontSize: "2xs", color: "text.tertiary" })}>
-            {extraHeader}
+          <ColumnHeader
+            role="v"
+            title={useCache ? "V キャッシュ" : "V（作り直し）"}
+            note={
+              useCache
+                ? `保存して再利用（${storedRows} 行）`
+                : "毎回全部作り直す"
+            }
+          />
+          <span
+            className={cx(
+              wideOnly,
+              css({ fontSize: "xs", color: "text.secondary" }),
+            )}
+          >
+            {phase >= 3 ? "重み a" : ""}
           </span>
-          {rows.map((vec, idx) => {
+          <span className={wideOnly} />
+
+          {model.tokens.map((tok, idx) => {
             const i = idx + 1;
-            const state = rowState(i, step, phase, useCache);
-            const visible = state !== "future" && state !== "pending";
+            const qs = queryState(i, step, phase, useCache);
+            const kv = rowState(i, step, phase, useCache);
+            const kvVisible = kv !== "future" && kv !== "pending";
+            const isCurrent = i === step;
             const weight = attention.weights[idx];
-            const showScore = kind === "k" && phase >= 2 && i <= step;
-            const showWeight = kind === "v" && phase >= 3 && i <= step;
+
+            const qClass =
+              qs === "current"
+                ? cx(roleCell.q, phase === 0 && qEnter)
+                : qs === "leaving"
+                  ? cx(roleCell.q, qLeave)
+                  : qs === "recompute"
+                    ? recomputeCell
+                    : ghostCell;
+            const kvClass = (kind: "k" | "v") =>
+              kv === "new"
+                ? cx(roleCell[kind], phase === 1 && kvEnter)
+                : kv === "cached"
+                  ? roleCell[kind]
+                  : kv === "recompute"
+                    ? recomputeCell
+                    : ghostCell;
+
             return (
               <div
-                key={model.tokens[idx] + i}
-                className={cx(css({ display: "contents" }), rowStyles[state])}
+                key={tok + i}
+                data-row={i}
+                className={css({ display: "contents" })}
               >
                 <span
-                  className={css({
-                    fontFamily: "mono",
-                    fontSize: "xs",
-                    color: "text.secondary",
-                    textAlign: "right",
-                    whiteSpace: "nowrap",
-                  })}
+                  className={cx(
+                    rowLabel,
+                    isCurrent
+                      ? css({ fontWeight: "bold", color: "accent.primary" })
+                      : i > step && css({ color: "text.tertiary" }),
+                  )}
                 >
-                  {i}:{model.tokens[idx]}
+                  {i}:{tok}
                 </span>
-                <span className={css({ display: "inline-flex", gap: 1 })}>
-                  {vec.map((v, j) => (
-                    <span
-                      key={j}
-                      data-cell
-                      className={cx(cellBase, roleCell[kind])}
-                    >
-                      {visible ? fmt(v, 1) : ""}
-                    </span>
-                  ))}
-                </span>
+
+                {/* Q: key に step を含めて、入れ替わるたびにアニメーションし直す */}
                 <span
-                  className={css({
-                    fontFamily: "mono",
-                    fontSize: "2xs",
-                    color: "text.primary",
-                    display: "flex",
-                    alignItems: "center",
-                    gap: 1.5,
-                    fontVariantNumeric: "tabular-nums",
-                  })}
+                  key={`q-${step}-${qs}`}
+                  data-q-state={qs}
+                  className={cx(
+                    css({
+                      display: "inline-flex",
+                      rounded: "md",
+                      p: "2px",
+                      transition: "box-shadow",
+                      transitionDuration: "normal",
+                    }),
+                    qs === "current" &&
+                      phase === 2 &&
+                      css({ boxShadow: "0 0 0 2px var(--colors-gallery-q)" }),
+                  )}
                 >
-                  {showScore && fmt(attention.scores[idx])}
-                  {showWeight && (
+                  <Cells
+                    values={model.queries[idx]}
+                    className={qClass}
+                    show={qs !== "future" && qs !== "discarded"}
+                  />
+                </span>
+
+                <span
+                  key={`k-${i}-${kv}`}
+                  data-kv-state={kv}
+                  className={css({ display: "inline-flex", p: "2px" })}
+                >
+                  <Cells
+                    values={model.keys[idx]}
+                    className={kvClass("k")}
+                    show={kvVisible}
+                  />
+                </span>
+
+                <span
+                  className={cx(
+                    wideOnly,
+                    mono,
+                    css({ color: "gallery.q", fontWeight: "bold" }),
+                  )}
+                >
+                  {phase >= 2 && i <= step ? fmt(attention.scores[idx]) : ""}
+                </span>
+
+                <span
+                  key={`v-${i}-${kv}`}
+                  className={css({ display: "inline-flex", p: "2px" })}
+                >
+                  <Cells
+                    values={model.values[idx]}
+                    className={kvClass("v")}
+                    show={kvVisible}
+                  />
+                </span>
+
+                <span
+                  className={cx(
+                    wideOnly,
+                    mono,
+                    css({ display: "flex", alignItems: "center", gap: 1.5 }),
+                  )}
+                >
+                  {phase >= 3 && i <= step && (
                     <>
                       <span
                         aria-hidden="true"
@@ -637,248 +769,153 @@ function KvTable({
                       {fmt(weight)}
                     </>
                   )}
-                  {state === "recompute" && phase === 0 && (
-                    <span
-                      className={css({
-                        color: "text.secondary",
-                        fontFamily: "sans",
-                      })}
-                    >
-                      再計算
-                    </span>
-                  )}
+                </span>
+
+                <span className={wideOnly}>
+                  <RowBadge
+                    qs={qs}
+                    kv={kv}
+                    i={i}
+                    phase={phase}
+                    useCache={useCache}
+                  />
                 </span>
               </div>
             );
           })}
+
+          {/* 出力 o_t: 保存済みの V の加重和 */}
+          <span className={cx(rowLabel, css({ pt: 1 }))}>
+            {"出力 "}
+            <Sym base="o" sub={step} />
+          </span>
+          <span
+            className={css({ gridColumn: { base: "2 / 4", sm: "2 / 5" } })}
+          />
+          <span
+            className={css({
+              display: "inline-flex",
+              p: "2px",
+              transition: "opacity",
+              transitionDuration: "normal",
+            })}
+            style={{ opacity: phase >= 4 ? 1 : 0.3 }}
+          >
+            <Cells
+              values={phase >= 4 ? attention.output : Array(DIM).fill(0)}
+              className={phase >= 4 ? cx(roleCell.v, kvEnter) : ghostCell}
+              show={phase >= 4}
+            />
+          </span>
+          <span
+            className={cx(
+              wideOnly,
+              css({
+                gridColumn: "6 / 8",
+                fontSize: "xs",
+                color: "text.secondary",
+              }),
+            )}
+          >
+            {phase >= 4 ? "= Σ aᵢ vᵢ" : ""}
+          </span>
         </div>
       </div>
     </section>
   );
 }
 
-function AttentionMatrix({
-  n,
-  step,
+function RowBadge({
+  qs,
+  kv,
+  i,
   phase,
   useCache,
 }: {
-  n: number;
-  step: number;
+  qs: QueryState;
+  kv: RowState;
+  i: number;
   phase: number;
   useCache: boolean;
 }) {
-  const legend: { state: MatrixCellState; label: string }[] = [
-    { state: "current", label: "このステップで計算・使用" },
-    ...(useCache
-      ? [
-          {
-            state: "past" as const,
-            label: "過去のステップで計算済み（再計算しない）",
-          },
-        ]
-      : [
-          { state: "recompute" as const, label: "再計算されるが捨てられる" },
-          { state: "past" as const, label: "過去のステップで計算" },
-        ]),
-    { state: "masked", label: "因果マスク（−∞）" },
-  ];
-  return (
-    <section className={panel} data-area="mat" aria-label="注意行列">
-      <h4 className={panelTitle}>注意行列 QKᵀ（行 = クエリ, 列 = キー）</h4>
-      <div
-        className={css({
-          display: "flex",
-          gap: 4,
-          flexWrap: "wrap",
-          alignItems: "flex-start",
-        })}
+  if (!useCache && kv === "recompute") {
+    return (
+      <span
+        className={cx(
+          badge,
+          css({ borderColor: "gallery.recompute", color: "text.secondary" }),
+        )}
       >
-        <div
-          role="img"
-          aria-label={`${n}×${n} の注意行列。ステップ ${step} で計算されるスコアは ${attentionScoresAt(step, useCache)} 個`}
-          className={css({ display: "grid", gap: "2px" })}
-          style={{ gridTemplateColumns: `repeat(${n}, 1.1rem)` }}
-        >
-          {Array.from({ length: n * n }, (_, k) => {
-            const i = Math.floor(k / n) + 1;
-            const j = (k % n) + 1;
-            return (
-              <span
-                key={k}
-                className={cx(
-                  css({
-                    w: "1.1rem",
-                    h: "1.1rem",
-                    rounded: "2px",
-                    transition: "all",
-                    transitionDuration: "normal",
-                  }),
-                  matrixCellStyles[
-                    matrixCellState(i, j, step, phase, useCache)
-                  ],
-                )}
-              />
-            );
-          })}
-        </div>
-        <ul
-          className={css({
-            listStyle: "none",
-            p: 0,
-            m: 0,
-            fontSize: "xs",
-            color: "text.secondary",
-            display: "grid",
-            gap: 1,
-          })}
-        >
-          {legend.map(({ state, label }) => (
-            <li
-              key={state}
-              className={css({ display: "flex", alignItems: "center", gap: 2 })}
-            >
-              <span
-                aria-hidden="true"
-                className={cx(
-                  css({ w: 3, h: 3, rounded: "2px", flexShrink: 0 }),
-                  matrixCellStyles[state],
-                )}
-              />
-              {label}
-            </li>
-          ))}
-        </ul>
-      </div>
-    </section>
-  );
+        q, k, v 再計算
+      </span>
+    );
+  }
+  if (kv === "new" && useCache) {
+    return (
+      <span
+        key={`saved-${i}-${phase === 1}`}
+        className={cx(
+          badge,
+          css({ borderColor: "gallery.k", color: "text.primary" }),
+          phase === 1 && css({ animation: "fadeIn 0.6s", ...noMotion }),
+        )}
+      >
+        ＋ k, v を保存
+      </span>
+    );
+  }
+  if (kv === "cached") {
+    return (
+      <span
+        className={cx(
+          badge,
+          css({ borderColor: "border.default", color: "text.secondary" }),
+        )}
+      >
+        {qs === "leaving" ? "q を破棄・k, v は保持" : `step ${i} で保存`}
+      </span>
+    );
+  }
+  return null;
 }
 
-function CostBar({
-  label,
-  value,
-  max,
-  tone,
-  active,
-}: {
-  label: string;
-  value: number;
-  max: number;
-  tone: "cache" | "nocache";
-  active: boolean;
-}) {
+/** 計算量はグラフにせず 1 行で示す。 */
+function CostSummary({ step, useCache }: { step: number; useCache: boolean }) {
+  const strong = css({
+    fontWeight: "bold",
+    color: "text.primary",
+  });
   return (
-    <div
+    <p
       className={css({
-        display: "grid",
-        gridTemplateColumns: "6.5rem 1fr 2.5rem",
-        alignItems: "center",
-        gap: 2,
         fontSize: "xs",
-        transition: "opacity",
-        transitionDuration: "normal",
+        color: "text.secondary",
+        display: "flex",
+        flexWrap: "wrap",
+        gap: { base: 1, md: 4 },
       })}
-      style={{ opacity: active ? 1 : 0.55 }}
     >
-      <span className={css({ color: "text.secondary" })}>{label}</span>
-      <span
-        className={css({
-          h: 2,
-          bg: "bg.elevated",
-          rounded: "full",
-          overflow: "hidden",
-        })}
-      >
-        <span
-          className={cx(
-            css({
-              display: "block",
-              h: "full",
-              rounded: "full",
-              transition: "width",
-              transitionDuration: "slow",
-            }),
-            tone === "cache"
-              ? css({ bg: "accent.primary" })
-              : css({ bg: "gallery.recompute" }),
-          )}
-          style={{ width: `${(value / max) * 100}%` }}
-        />
+      <span>
+        {"このステップで計算する k, v："}
+        <span className={useCache ? strong : undefined}>
+          {`キャッシュあり ${kvProjectionsAt(step, true)} 組`}
+        </span>
+        {" / "}
+        <span className={useCache ? undefined : strong}>
+          {`なし ${kvProjectionsAt(step, false)} 組`}
+        </span>
       </span>
-      <span
-        className={css({
-          fontFamily: "mono",
-          textAlign: "right",
-          color: "text.primary",
-          fontVariantNumeric: "tabular-nums",
-        })}
-      >
-        {value}
+      <span>
+        {"ここまでの累計："}
+        <span className={useCache ? strong : undefined}>
+          {`${cumulativeKvProjections(step, true)} 組`}
+        </span>
+        {" / "}
+        <span className={useCache ? undefined : strong}>
+          {`${cumulativeKvProjections(step, false)} 組`}
+        </span>
       </span>
-    </div>
-  );
-}
-
-function CostPanel({
-  n,
-  step,
-  useCache,
-}: {
-  n: number;
-  step: number;
-  useCache: boolean;
-}) {
-  const metrics = [
-    {
-      title: `ステップ ${step} で計算する (k, v)`,
-      cache: kvProjectionsAt(step, true),
-      nocache: kvProjectionsAt(step, false),
-      max: kvProjectionsAt(n, false),
-    },
-    {
-      title: `ステップ 1–${step} の (k, v) 計算の累計`,
-      cache: cumulativeKvProjections(step, true),
-      nocache: cumulativeKvProjections(step, false),
-      max: cumulativeKvProjections(n, false),
-    },
-    {
-      title: `ステップ 1–${step} の注意スコア計算の累計`,
-      cache: cumulativeAttentionScores(step, true),
-      nocache: cumulativeAttentionScores(step, false),
-      max: cumulativeAttentionScores(n, false),
-    },
-  ];
-  return (
-    <section className={panel} data-area="cost" aria-label="計算量の比較">
-      <h4 className={panelTitle}>計算量（1 層・1 ヘッドあたりの回数）</h4>
-      <div className={css({ display: "grid", gap: 3 })}>
-        {metrics.map((m) => (
-          <div key={m.title}>
-            <p
-              className={css({ fontSize: "xs", color: "text.primary", mb: 1 })}
-            >
-              {m.title}
-            </p>
-            <div className={css({ display: "grid", gap: 1 })}>
-              <CostBar
-                label="キャッシュあり"
-                value={m.cache}
-                max={m.max}
-                tone="cache"
-                active={useCache}
-              />
-              <CostBar
-                label="キャッシュなし"
-                value={m.nocache}
-                max={m.max}
-                tone="nocache"
-                active={!useCache}
-              />
-            </div>
-          </div>
-        ))}
-      </div>
-    </section>
+    </p>
   );
 }
 
@@ -922,15 +959,12 @@ export function KvCacheAnimator() {
     setPlaying(true);
   };
 
-  const x = model.embeddings[step - 1];
-
   return (
     <div
       className={css({
         display: "grid",
         gap: 3,
-        my: 6,
-        p: { base: 3, md: 4 },
+        p: { base: 2, md: 4 },
         rounded: "2xl",
         bg: "bg.page",
         borderWidth: 1,
@@ -948,7 +982,7 @@ export function KvCacheAnimator() {
       >
         <button
           type="button"
-          className={button}
+          className={cx(button, primaryButton)}
           onClick={togglePlay}
           aria-pressed={isPlaying}
         >
@@ -1105,114 +1139,15 @@ export function KvCacheAnimator() {
         {phaseCaption(step, phase, useCache)}
       </p>
 
-      <div
-        className={css({
-          display: "grid",
-          gap: 3,
-          gridTemplateColumns: { base: "minmax(0, 1fr)", md: "1fr 1fr" },
-          gridTemplateAreas: {
-            base: `"proj" "k" "v" "mat" "cost"`,
-            md: `"proj mat" "k v" "cost cost"`,
-          },
-          alignItems: "stretch",
-          "& > [data-area=proj]": { gridArea: "proj" },
-          "& > [data-area=k]": { gridArea: "k" },
-          "& > [data-area=v]": { gridArea: "v" },
-          "& > [data-area=mat]": { gridArea: "mat" },
-          "& > [data-area=cost]": { gridArea: "cost" },
-        })}
-      >
-        <section
-          className={panel}
-          data-area="proj"
-          aria-label="新しいトークンの射影"
-        >
-          <h4 className={panelTitle}>
-            新しいトークン <Sym base="x" sub={step} /> = “
-            {model.tokens[step - 1]}”
-          </h4>
-          <div className={css({ display: "grid", gap: 1.5 })}>
-            <LabeledVector
-              label={<Sym base="x" sub={step} />}
-              values={x}
-              role="x"
-            />
-            <p
-              className={css({
-                fontSize: "2xs",
-                color: "text.tertiary",
-                pl: 11,
-              })}
-            >
-              × <Sym base="W" sub="Q" />, <Sym base="W" sub="K" />,{" "}
-              <Sym base="W" sub="V" />
-            </p>
-            <LabeledVector
-              label={<Sym base="q" sub={step} />}
-              values={model.queries[step - 1]}
-              role="q"
-            />
-            <LabeledVector
-              label={<Sym base="k" sub={step} />}
-              values={model.keys[step - 1]}
-              role="k"
-              dimmed={phase >= 1}
-            />
-            <LabeledVector
-              label={<Sym base="v" sub={step} />}
-              values={model.values[step - 1]}
-              role="v"
-              dimmed={phase >= 1}
-            />
-          </div>
-          <div
-            className={css({
-              mt: 3,
-              pt: 3,
-              borderTopWidth: 1,
-              borderTopColor: "border.default",
-              transition: "opacity",
-              transitionDuration: "normal",
-            })}
-            style={{ opacity: phase >= 4 ? 1 : 0.25 }}
-          >
-            <LabeledVector
-              label={<Sym base="o" sub={step} />}
-              values={phase >= 4 ? attention.output : Array(DIM).fill(0)}
-              role="v"
-            />
-            <p
-              className={css({
-                fontSize: "2xs",
-                color: "text.tertiary",
-                mt: 1,
-                pl: 11,
-              })}
-            >
-              出力 = Σ <Sym base="a" sub="i" /> <Sym base="v" sub="i" />
-            </p>
-          </div>
-        </section>
+      <QkvTable
+        model={model}
+        step={step}
+        phase={phase}
+        useCache={useCache}
+        attention={attention}
+      />
 
-        <KvTable
-          kind="k"
-          model={model}
-          step={step}
-          phase={phase}
-          useCache={useCache}
-          attention={attention}
-        />
-        <KvTable
-          kind="v"
-          model={model}
-          step={step}
-          phase={phase}
-          useCache={useCache}
-          attention={attention}
-        />
-        <AttentionMatrix n={n} step={step} phase={phase} useCache={useCache} />
-        <CostPanel n={n} step={step} useCache={useCache} />
-      </div>
+      <CostSummary step={step} useCache={useCache} />
     </div>
   );
 }

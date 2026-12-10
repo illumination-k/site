@@ -34,6 +34,32 @@ export default defineConfig({
           from: { opacity: "0" },
           to: { opacity: "1" },
         },
+        // Algorithm gallery: a new query replaces the old one...
+        galleryQEnter: {
+          "0%": { opacity: "0", transform: "translateY(-10px) scale(0.85)" },
+          "60%": {
+            opacity: "1",
+            transform: "translateY(0) scale(1.08)",
+            boxShadow:
+              "0 0 0 4px color-mix(in srgb, var(--colors-gallery-q) 35%, transparent)",
+          },
+          "100%": { transform: "none", boxShadow: "none" },
+        },
+        galleryQLeave: {
+          from: { opacity: "1", transform: "none" },
+          to: { opacity: "0.15", transform: "translateY(6px) scale(0.92)" },
+        },
+        // ...while keys/values slide into the cache and stay there.
+        galleryKvEnter: {
+          "0%": { opacity: "0", transform: "translateX(-36px)" },
+          "65%": {
+            opacity: "1",
+            transform: "translateX(0)",
+            boxShadow:
+              "0 0 0 4px color-mix(in srgb, var(--colors-gallery-k) 30%, transparent)",
+          },
+          "100%": { boxShadow: "none" },
+        },
         scaleIn: {
           from: { opacity: "0", transform: "scale(0.9)" },
           to: { opacity: "1", transform: "scale(1)" },

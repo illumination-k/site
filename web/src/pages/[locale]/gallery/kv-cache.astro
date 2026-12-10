@@ -15,6 +15,8 @@ const entry = findGalleryEntry("kv-cache");
 
 <!-- prettier-ignore -->
 <GalleryArticle locale={locale} entry={entry}>
+  <KvCacheAnimator client:load slot="stage" />
+
   <p>大規模言語モデル（LLM）は、文章を 1 トークンずつ生成します。生成したトークンを入力の末尾に足し、もう一度モデルに通して次のトークンを予測する、という自己回帰（autoregressive）のループです。素朴に実装すると、毎ステップそれまでの全トークンをモデルに通し直すことになり、過去のトークンについての同じ計算を何度も繰り返します。</p>
   <p><strong>KV キャッシュ</strong>は、この重複のうち注意機構（attention）の Key と Value を保存しておき、次のステップで使い回す仕組みです。ほぼすべての LLM 推論エンジンが使っている基本的な最適化で、生成の速さとメモリ使用量の両方を左右します。</p>
 
@@ -62,14 +64,8 @@ const entry = findGalleryEntry("kv-cache");
   <p>1 層だけなら <Tex math={String.raw`k_i = x_i W_K`} /> は <Tex math={String.raw`x_i`} /> だけで決まるので自明です。層を重ねた場合も、因果マスクのおかげで第 <Tex math={String.raw`\ell`} /> 層の位置 <Tex math={String.raw`i`} /> の隠れ状態 <Tex math={String.raw`h_i^{(\ell)}`} /> は <Tex math={String.raw`x_1, \dots, x_i`} /> にしか依存しません。後ろにトークンが増えても <Tex math={String.raw`h_i^{(\ell)}`} /> は変わらず、そこから作る <Tex math={String.raw`k_i^{(\ell)} = h_i^{(\ell-1)} W_K^{(\ell)}`} /> も変わりません。RoPE のような位置埋め込みも位置 <Tex math={String.raw`i`} /> で決まるので、回転を適用した後の Key をそのまま保存できます。</p>
   <p>逆に言えば、双方向の注意を使うエンコーダ（BERT など）では後ろのトークンが前の表現を変えるため、この形のキャッシュは成り立ちません。</p>
 
-  <h2>アニメーションで見る</h2>
-  <p>1 層・1 ヘッド・<Tex math={String.raw`d = 4`} /> の小さなモデルで 8 トークンを生成する様子です。数値はすべて実際に計算した値です。1 ステップを「射影 → キャッシュに追加 → スコア → softmax → 加重和」の 5 フェーズに分けて再生します。「キャッシュなし」に切り替えると、過去トークンの K, V を毎回作り直す様子（オレンジ）と、注意行列の下三角をまるごと計算し直す様子が見られます。</p>
-
-  <KvCacheAnimator client:visible />
-
-  <p>「計算量」パネルの棒グラフは、ステップごとの計算回数を両モードで比べたものです。キャッシュありでは (k, v) の計算は 1 ステップに 1 組で、累計は生成したトークン数に比例します。キャッシュなしではステップ <Tex math={String.raw`t`} /> で <Tex math={String.raw`t`} /> 組を計算するので、累計は <Tex math={String.raw`n(n+1)/2`} /> になります。どちらのモードでも出力 <Tex math={String.raw`o_t`} /> は完全に一致します。</p>
-
   <h2>計算量</h2>
+  <p>上のアニメーションの小さなモデル（1 層・1 ヘッド・<Tex math={String.raw`d = 4`} />）では、キャッシュありだと k, v の計算は 1 ステップに 1 組で、累計は生成したトークン数に比例します。キャッシュなしではステップ <Tex math={String.raw`t`} /> で <Tex math={String.raw`t`} /> 組を計算するので、累計は <Tex math={String.raw`n(n+1)/2`} /> になります。どちらのモードでも出力 <Tex math={String.raw`o_t`} /> は完全に一致します。</p>
   <p>1 層あたりの計算量を、モデル次元 <Tex math={String.raw`d`} />、ステップ <Tex math={String.raw`t`} /> で比べます。キャッシュがない場合は長さ <Tex math={String.raw`t`} /> のプレフィックス全体をフォワードし直すので、射影や FFN のようなトークンごとの行列積が <Tex math={String.raw`t`} /> 回分、注意スコアが <Tex math={String.raw`t^2`} /> 個分かかります。</p>
   <div class="table-wrapper">
     <table>
