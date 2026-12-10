@@ -214,9 +214,7 @@ describe("kv-cache KvCacheAnimator", () => {
       }) as HTMLButtonElement;
       expect(forwardButton.disabled).toBe(true);
 
-      fireEvent.click(
-        screen.getByRole("button", { name: "1 フェーズ戻る" }),
-      );
+      fireEvent.click(screen.getByRole("button", { name: "1 フェーズ戻る" }));
       expect(forwardButton.disabled).toBe(false);
       // time passing must not auto-advance back to the end
       act(() => {
