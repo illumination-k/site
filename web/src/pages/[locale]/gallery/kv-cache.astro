@@ -4,6 +4,10 @@ import GalleryArticle from "@/features/gallery/components/GalleryArticle.astro";
 import { findGalleryEntry } from "@/features/gallery/entries";
 import { KvCacheAnimator } from "@/features/gallery/kv-cache/KvCacheAnimator";
 import { KvMemoryCalculator } from "@/features/gallery/kv-cache/KvMemoryCalculator";
+import {
+  buildToyModel,
+  secondLayerKey,
+} from "@/features/gallery/kv-cache/model";
 import type { Locale } from "@/lib/i18n";
 import { localeStaticPaths } from "@/lib/staticPaths";
 
@@ -11,6 +15,22 @@ export const getStaticPaths = localeStaticPaths;
 
 const locale = Astro.params.locale as Locale;
 const entry = findGalleryEntry("kv-cache");
+
+// 双方向との比較に使う実測値（アニメーションと同じ玩具モデルを 2 層にしたもの）
+const toy = buildToyModel();
+const fmtVec = (v: readonly number[]) =>
+  `(${v.map((x) => x.toFixed(2).replace("-", "−")).join(", ")})`;
+const firstLayerKey = fmtVec(toy.keys[0]);
+const k2 = {
+  causal: [
+    fmtVec(secondLayerKey(toy, 4, 1, true)),
+    fmtVec(secondLayerKey(toy, 5, 1, true)),
+  ],
+  bidirectional: [
+    fmtVec(secondLayerKey(toy, 4, 1, false)),
+    fmtVec(secondLayerKey(toy, 5, 1, false)),
+  ],
+};
 ---
 
 <!-- prettier-ignore -->
@@ -62,7 +82,60 @@ const entry = findGalleryEntry("kv-cache");
 
   <h3>なぜ過去の k, v は変わらないのか</h3>
   <p>1 層だけなら <Tex math={String.raw`k_i = x_i W_K`} /> は <Tex math={String.raw`x_i`} /> だけで決まるので自明です。層を重ねた場合も、因果マスクのおかげで第 <Tex math={String.raw`\ell`} /> 層の位置 <Tex math={String.raw`i`} /> の隠れ状態 <Tex math={String.raw`h_i^{(\ell)}`} /> は <Tex math={String.raw`x_1, \dots, x_i`} /> にしか依存しません。後ろにトークンが増えても <Tex math={String.raw`h_i^{(\ell)}`} /> は変わらず、そこから作る <Tex math={String.raw`k_i^{(\ell)} = h_i^{(\ell-1)} W_K^{(\ell)}`} /> も変わりません。RoPE のような位置埋め込みも位置 <Tex math={String.raw`i`} /> で決まるので、回転を適用した後の Key をそのまま保存できます。</p>
-  <p>逆に言えば、双方向の注意を使うエンコーダ（BERT など）では後ろのトークンが前の表現を変えるため、この形のキャッシュは成り立ちません。</p>
+
+  <h2>双方向の注意では成り立たない理由</h2>
+  <p>BERT のようなエンコーダは因果マスクを使わず、各位置が前後すべてのトークンを参照します（双方向の注意）。この場合 KV キャッシュは成り立ちません。ただし、理由は「k, v を作る射影が変わるから」ではありません。</p>
+
+  <h3>第 1 層の k, v は双方向でも変わらない</h3>
+  <p>第 1 層の Key は埋め込みに重みを掛けただけなので、双方向でも <Tex math={String.raw`k_i^{(1)} = x_i W_K^{(1)}`} /> は <Tex math={String.raw`x_i`} /> だけで決まり、トークンが増えても変わりません。差が出るのは、その k, v を使って作る注意の出力のほうです。</p>
+
+  <h3>変わるのは注意の出力</h3>
+  <p>双方向の注意では、位置 <Tex math={String.raw`i`} /> の出力が全位置の和になります。トークンが <Tex math={String.raw`n`} /> 個のとき、次のように書けます。</p>
+  <Tex
+    block
+    math={String.raw`h_i^{[n]} = \frac{1}{Z_i^{[n]}} \sum_{j=1}^{n} e^{s_{ij}}\, v_j`}
+  />
+  <Tex
+    block
+    math={String.raw`Z_i^{[n]} = \sum_{j=1}^{n} e^{s_{ij}},\qquad s_{ij} = \frac{q_i \cdot k_j}{\sqrt{d_k}}`}
+  />
+  <p>ここに <Tex math={String.raw`n+1`} /> 番目のトークンが加わると、行 <Tex math={String.raw`i`} /> の softmax の分母に新しい項が入り、和にも <Tex math={String.raw`v_{n+1}`} /> が加わります。</p>
+  <Tex
+    block
+    math={String.raw`h_i^{[n+1]} = \frac{Z_i^{[n]}\, h_i^{[n]} + e^{s_{i,n+1}}\, v_{n+1}}{Z_i^{[n]} + e^{s_{i,n+1}}}`}
+  />
+  <p>既存の重みがすべて同じ割合で縮み、空いた分だけ <Tex math={String.raw`h_i`} /> が <Tex math={String.raw`v_{n+1}`} /> の方へ引き寄せられます。新しいトークンが、過去のすべての位置の表現を少しずつ動かすということです。因果マスクがあれば和は <Tex math={String.raw`j \le i`} /> までなので、<Tex math={String.raw`j = n+1 > i`} /> の項は入らず、<Tex math={String.raw`h_i`} /> は変わりません。</p>
+
+  <h3>ずれは層を上るごとに広がる</h3>
+  <p>第 2 層の Key と Value は、第 1 層の出力から作ります。</p>
+  <Tex
+    block
+    math={String.raw`k_i^{(2)} = h_i^{(1)} W_K^{(2)},\qquad v_i^{(2)} = h_i^{(1)} W_V^{(2)}`}
+  />
+  <p><Tex math={String.raw`h_i^{(1)}`} /> が動けば <Tex math={String.raw`k_i^{(2)}, v_i^{(2)}`} /> も動きます。第 2 層以降に保存しておいた k, v は、新しいトークンが来た時点で古い値になります。</p>
+  <p>第 1 層だけなら、上の更新式を使えば各位置の <Tex math={String.raw`Z_i`} /> と <Tex math={String.raw`h_i`} /> を持っておくことで <Tex math={String.raw`O(d)`} /> ずつ更新できます（オンライン softmax と同じ考え方）。しかし第 2 層では、スコア <Tex math={String.raw`s_{ij}`} /> を作る <Tex math={String.raw`k_j^{(2)}`} /> 自体が全部変わっているので、この更新も使えません。結局、新しいトークンが来るたびに全位置・全層を計算し直すことになります。</p>
+
+  <h3>玩具モデルで確かめる</h3>
+  <p>上のアニメーションの玩具モデルを 2 層に重ね、因果と双方向で比べます（簡単のため FFN と正規化を省いて残差接続だけを入れ、第 2 層も第 1 層と同じ重みを使っています）。位置 1（“The”）の第 2 層の Key <Tex math={String.raw`k_1^{(2)}`} /> を、4 トークン目まで入力した時点と 5 トークン目を足した時点で計算しました。</p>
+  <div class="table-wrapper">
+    <table>
+      <thead>
+        <tr><th>注意</th><th><Tex math={String.raw`k_1^{(2)}`} />（4 トークン → 5 トークン）</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>因果</td><td><code>{k2.causal[0]}</code><br /><code>→ {k2.causal[1]}</code> 同じ</td></tr>
+        <tr><td>双方向</td><td><code>{k2.bidirectional[0]}</code><br /><code>→ {k2.bidirectional[1]}</code> 変わる</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>第 1 層の <Tex math={String.raw`k_1^{(1)}`} /> はどちらの場合も <code>{firstLayerKey}</code> のままです。それでも双方向では、第 2 層で値がずれます。</p>
+
+  <h3>エンコーダで困らないのはなぜか</h3>
+  <ul>
+    <li>BERT のようなエンコーダは入力全体を一度に処理するだけで、1 トークンずつ伸ばしながら何度も推論しない。使い回す相手がそもそもない。</li>
+    <li>T5 のようなエンコーダ・デコーダでは、エンコーダの出力は入力が決まった時点で固定される。デコーダのクロスアテンションが使う K, V はそこから一度だけ作ればよい。デコーダ側の自己注意は因果なので、通常の KV キャッシュが使える。</li>
+    <li>LLaDA のように双方向の注意で文章を生成する拡散言語モデルでは、この問題がそのまま効く。厳密なキャッシュは使えないので、Fast-dLLM のように、ステップ間で K, V があまり変わらないことを利用して近似的に再利用する手法が提案されている。</li>
+  </ul>
 
   <h2>計算量</h2>
   <p>上のアニメーションの小さなモデル（1 層・1 ヘッド・<Tex math={String.raw`d = 4`} />）では、キャッシュありだと k, v の計算は 1 ステップに 1 組で、累計は生成したトークン数に比例します。キャッシュなしではステップ <Tex math={String.raw`t`} /> で <Tex math={String.raw`t`} /> 組を計算するので、累計は <Tex math={String.raw`n(n+1)/2`} /> になります。どちらのモードでも出力 <Tex math={String.raw`o_t`} /> は完全に一致します。</p>
@@ -126,15 +199,20 @@ const entry = findGalleryEntry("kv-cache");
     <li>因果マスク付きの自己注意では、過去トークンの Key と Value は後続のトークンによって変わらない。</li>
     <li>それを保存して使い回すのが KV キャッシュで、生成 1 ステップあたりの計算から過去トークンの分の行列積が消える。</li>
     <li>代わりに <Tex math={String.raw`2 L H_{kv} d_h T B b`} /> バイトのメモリを使い、長い文脈や大きなバッチではこれが推論の制約になる。</li>
+    <li>双方向の注意では、新しいトークンが過去の全位置の出力を動かし、そのずれが上の層の k, v に伝わるので、キャッシュは成り立たない。</li>
   </ul>
 
   <h2>参考文献</h2>
   <ul>
     <li>Vaswani et al. (2017). <a href="https://arxiv.org/abs/1706.03762">Attention Is All You Need</a>.</li>
-    <li>Shazeer (2019). <a href="https://arxiv.org/abs/1911.02150"> Fast Transformer Decoding: One Write-Head is All You Need </a> .</li>
-    <li>Pope et al. (2022). <a href="https://arxiv.org/abs/2211.05102"> Efficiently Scaling Transformer Inference </a> .</li>
-    <li>Ainslie et al. (2023). <a href="https://arxiv.org/abs/2305.13245"> GQA: Training Generalized Multi-Query Transformer Models from Multi-Head Checkpoints </a> .</li>
-    <li>Kwon et al. (2023). <a href="https://arxiv.org/abs/2309.06180"> Efficient Memory Management for Large Language Model Serving with PagedAttention </a> .</li>
-    <li>DeepSeek-AI (2024). <a href="https://arxiv.org/abs/2405.04434"> DeepSeek-V2: A Strong, Economical, and Efficient Mixture-of-Experts Language Model </a> .</li>
+    <li>Shazeer (2019). <a href="https://arxiv.org/abs/1911.02150">Fast Transformer Decoding: One Write-Head is All You Need</a>.</li>
+    <li>Pope et al. (2022). <a href="https://arxiv.org/abs/2211.05102">Efficiently Scaling Transformer Inference</a>.</li>
+    <li>Ainslie et al. (2023). <a href="https://arxiv.org/abs/2305.13245">GQA: Training Generalized Multi-Query Transformer Models from Multi-Head Checkpoints</a>.</li>
+    <li>Kwon et al. (2023). <a href="https://arxiv.org/abs/2309.06180">Efficient Memory Management for Large Language Model Serving with PagedAttention</a>.</li>
+    <li>DeepSeek-AI (2024). <a href="https://arxiv.org/abs/2405.04434">DeepSeek-V2: A Strong, Economical, and Efficient Mixture-of-Experts Language Model</a>.</li>
+    <li>Devlin et al. (2018). <a href="https://arxiv.org/abs/1810.04805">BERT: Pre-training of Deep Bidirectional Transformers for Language Understanding</a>.</li>
+    <li>Raffel et al. (2019). <a href="https://arxiv.org/abs/1910.10683">Exploring the Limits of Transfer Learning with a Unified Text-to-Text Transformer</a>.</li>
+    <li>Nie et al. (2025). <a href="https://arxiv.org/abs/2502.09992">Large Language Diffusion Models</a>.</li>
+    <li>Wu et al. (2025). <a href="https://arxiv.org/abs/2505.22618">Fast-dLLM: Training-free Acceleration of Diffusion LLM by Enabling KV Cache and Parallel Decoding</a>.</li>
   </ul>
 </GalleryArticle>

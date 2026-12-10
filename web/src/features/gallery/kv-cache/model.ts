@@ -260,3 +260,58 @@ export function formatBytes(bytes: number): string {
   const digits = value >= 100 || unit === 0 ? 0 : value >= 10 ? 1 : 2;
   return `${Number(value.toFixed(digits))} ${UNITS[unit]}`;
 }
+
+/**
+ * 1 層分の自己注意（残差接続つき）h_i = x_i + Σ_j a_ij v_j。
+ * `causal` なら j ≤ i だけ、そうでなければ全位置 j を参照する（双方向）。
+ * 双方向との比較用で、FFN や正規化は省いている。
+ */
+export function selfAttentionLayer(
+  inputs: Matrix,
+  wq: Matrix,
+  wk: Matrix,
+  wv: Matrix,
+  causal: boolean,
+): number[][] {
+  const queries = inputs.map((x) => matVec(x, wq));
+  const keys = inputs.map((x) => matVec(x, wk));
+  const values = inputs.map((x) => matVec(x, wv));
+  return inputs.map((x, i) => {
+    const visible = causal ? i + 1 : inputs.length;
+    const scale = Math.sqrt(queries[i].length);
+    const weights = softmax(
+      keys.slice(0, visible).map((k) => dot(queries[i], k) / scale),
+    );
+    return x.map(
+      (xj, j) =>
+        xj +
+        values
+          .slice(0, visible)
+          .reduce((acc, v, m) => acc + weights[m] * v[j], 0),
+    );
+  });
+}
+
+/**
+ * 先頭 n トークンを入力したときの、位置 i（1 始まり）の第 2 層の Key
+ * k_i^(2) = h_i^(1) W_K。第 1 層の出力 h^(1) が因果か双方向かで、
+ * 後からトークンが増えたときに変わるかどうかが分かれる。
+ */
+export function secondLayerKey(
+  model: ToyModel,
+  n: number,
+  i: number,
+  causal: boolean,
+): number[] {
+  if (i < 1 || i > n || n > model.tokens.length) {
+    throw new RangeError("require 1 <= i <= n <= tokens.length");
+  }
+  const hidden = selfAttentionLayer(
+    model.embeddings.slice(0, n),
+    model.wq,
+    model.wk,
+    model.wv,
+    causal,
+  );
+  return matVec(hidden[i - 1], model.wk);
+}

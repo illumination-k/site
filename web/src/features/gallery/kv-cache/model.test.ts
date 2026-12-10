@@ -13,6 +13,7 @@ import {
   kvBytesPerToken,
   kvCacheBytes,
   kvProjectionsAt,
+  secondLayerKey,
   softmax,
 } from "./model";
 
@@ -88,5 +89,23 @@ describe("gallery/kv-cache model", () => {
     expect(formatBytes(1.5 * 1024 ** 3)).toBe("1.5 GiB");
     expect(formatBytes(40 * 1024 ** 3)).toBe("40 GiB");
     expect(formatBytes(-1)).toBe("—");
+  });
+
+  it("keeps earlier second-layer keys only under causal attention", () => {
+    for (let i = 1; i <= 4; i++) {
+      // causal: adding token 5 leaves k_i^(2) bit-for-bit identical
+      expect(secondLayerKey(model, 5, i, true)).toEqual(
+        secondLayerKey(model, 4, i, true),
+      );
+      // bidirectional: every earlier position's k_i^(2) moves
+      const before = secondLayerKey(model, 4, i, false);
+      const after = secondLayerKey(model, 5, i, false);
+      const diff = Math.max(...before.map((v, j) => Math.abs(v - after[j])));
+      expect(diff).toBeGreaterThan(1e-3);
+    }
+  });
+
+  it("rejects an out-of-range position for the second-layer key", () => {
+    expect(() => secondLayerKey(model, 4, 5, true)).toThrow(RangeError);
   });
 });
