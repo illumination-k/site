@@ -10,10 +10,13 @@ const ja: Dictionary = {
     profileSub: "経歴・業績",
     oss: "OSS",
     ossSub: "公開しているソフトウェア",
+    gallery: "Algorithm Gallery",
+    gallerySub: "アルゴリズムを動かして眺める",
   },
   // Navigation
   nav: {
     techBlog: "TechBlog",
+    gallery: "Gallery",
   },
   // Footer
   footer: {
@@ -151,6 +154,14 @@ const ja: Dictionary = {
     description: "illumination-k が開発・公開している OSS プロジェクトの一覧",
     homepage: "ドキュメント",
     moreOnGithub: "GitHub ですべてのリポジトリを見る",
+  },
+  gallery: {
+    title: "Algorithm Gallery",
+    subtitle: "アルゴリズムをアニメーションと図で眺める",
+    description:
+      "illumination-k.dev のアルゴリズムギャラリー。アルゴリズムやデータ構造をアニメーションと数式で解説します。",
+    contentLanguageNotice: "このページの本文は日本語です。",
+    backToGallery: "ギャラリー一覧へ",
   },
 };
 

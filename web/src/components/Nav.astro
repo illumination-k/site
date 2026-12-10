@@ -84,6 +84,22 @@ const pathname = Astro.url.pathname.replace(/\.html$/, "");
     </a>
 
     <a
+      href={`/${locale}/gallery`}
+      class={cx(
+        css({
+          color: "text.secondary",
+          fontSize: "xl",
+          transition: "colors",
+          transitionDuration: "fast",
+          _hover: { color: "accent.primary" },
+        }),
+        "font-caveat",
+      )}
+    >
+      {dict.nav.gallery}
+    </a>
+
+    <a
       href="https://www.github.com/illumination-k"
       aria-label="github"
       class={css({

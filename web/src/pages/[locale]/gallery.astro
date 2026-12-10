@@ -1,0 +1,20 @@
+---
+import { GALLERY_ENTRIES } from "@/features/gallery/entries";
+import BaseLayout from "@/layouts/BaseLayout.astro";
+import { type Locale, getDictionary } from "@/lib/i18n";
+import { localeStaticPaths } from "@/lib/staticPaths";
+import GalleryIndexPage from "@/views/gallery/GalleryIndexPage";
+import { generateGalleryIndexMetadata } from "@/views/gallery/metadata";
+
+export const getStaticPaths = localeStaticPaths;
+
+const locale = Astro.params.locale as Locale;
+const [metadata, dict] = await Promise.all([
+  generateGalleryIndexMetadata(locale),
+  getDictionary(locale),
+]);
+---
+
+<BaseLayout locale={locale} metadata={metadata}>
+  <GalleryIndexPage locale={locale} dict={dict} entries={GALLERY_ENTRIES} />
+</BaseLayout>

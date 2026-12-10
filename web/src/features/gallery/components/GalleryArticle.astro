@@ -1,0 +1,123 @@
+---
+import "katex/dist/katex.min.css";
+
+import { css } from "@/styled-system/css";
+
+import type { GalleryEntry } from "@/features/gallery/entries";
+import { galleryProse } from "./prose";
+import BaseLayout from "@/layouts/BaseLayout.astro";
+import { type Locale, getDictionary } from "@/lib/i18n";
+import { generateGalleryEntryMetadata } from "@/views/gallery/metadata";
+
+interface Props {
+  locale: Locale;
+  entry: GalleryEntry;
+}
+
+const { locale, entry } = Astro.props;
+const dict = await getDictionary(locale);
+const contentLocale = entry.contentLocale;
+const metadata = generateGalleryEntryMetadata(entry);
+---
+
+<BaseLayout locale={locale} metadata={metadata}>
+  <div
+    class={css({
+      maxW: "5xl",
+      mx: "auto",
+      px: { base: 4, md: 8 },
+      py: { base: 6, md: 10 },
+    })}
+  >
+    <nav aria-label="breadcrumb" class={css({ fontSize: "sm", mb: 4 })}>
+      <a
+        href={`/${locale}/gallery`}
+        class={css({
+          color: "text.secondary",
+          _hover: { color: "accent.primary" },
+        })}
+      >
+        ← {dict.gallery.backToGallery}
+      </a>
+    </nav>
+
+    <header class={css({ mb: 6 })} lang={contentLocale}>
+      <p
+        class={css({
+          fontSize: "xs",
+          color: "accent.primary",
+          fontWeight: "bold",
+          letterSpacing: "0.08em",
+          textTransform: "uppercase",
+        })}
+      >
+        Algorithm Gallery
+      </p>
+      <h1
+        class={css({
+          fontSize: { base: "3xl", md: "4xl" },
+          fontWeight: "black",
+          color: "text.primary",
+          mt: 1,
+        })}
+      >
+        {entry.title[contentLocale]}
+      </h1>
+      <p
+        class={css({
+          color: "text.secondary",
+          mt: 2,
+          lineHeight: "1.8",
+        })}
+      >
+        {entry.summary[contentLocale]}
+      </p>
+      <div
+        class={css({
+          display: "flex",
+          flexWrap: "wrap",
+          gap: 2,
+          alignItems: "center",
+          mt: 3,
+          fontSize: "xs",
+          color: "text.tertiary",
+        })}
+      >
+        <time datetime={entry.updatedAt}>{entry.updatedAt}</time>
+        {entry.tags.map((tag) => (
+          <span
+            class={css({
+              px: 2,
+              py: 0.5,
+              rounded: "full",
+              bg: "tag.bg",
+              color: "tag.text",
+            })}
+          >
+            {tag}
+          </span>
+        ))}
+      </div>
+      {locale !== contentLocale && (
+        <p
+          lang={locale}
+          class={css({
+            mt: 4,
+            px: 3,
+            py: 2,
+            rounded: "md",
+            bg: "warning.bg",
+            color: "warning.text",
+            fontSize: "sm",
+          })}
+        >
+          {dict.gallery.contentLanguageNotice}
+        </p>
+      )}
+    </header>
+
+    <article lang={contentLocale} class={galleryProse}>
+      <slot />
+    </article>
+  </div>
+</BaseLayout>
