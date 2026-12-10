@@ -290,6 +290,20 @@ const kvEnter = css({
   ...noMotion,
 });
 
+/** q·k / softmax では K を、加重和では V を読む。読む側を枠で強調し、もう一方は薄くする。 */
+const readFocus = css({
+  outlineWidth: 2,
+  outlineStyle: "solid",
+  outlineColor: "kvCache.q",
+  outlineOffset: 0,
+  [WIDE]: { outlineOffset: 1 },
+  transition: "opacity 0.3s",
+});
+const readIdle = css({ opacity: 0.3, transition: "opacity 0.3s" });
+
+/** 今のフェーズが使う式の見出し（a = softmax(…) か h = a·V）。 */
+const formulaActive = css({ bg: "kvCache.q/12", rounded: "sm" });
+
 /** 幅が狭いときは省く列（矢印・「なぜ？」）。 */
 const wideOnly = css({ [BELOW_MID]: { display: "none" } });
 
@@ -689,8 +703,8 @@ function phaseCaption(
         <>
           <Sym base="q" sub={t} />
           {t === 1
-            ? " が k₁ の列を読む（紫の行、交点が q·k のスコア）。"
-            : ` が k₁ … k${toSub(t)} の列を読む（紫の行、交点が q·k のスコア）。新しい列 k${toSub(t)}, v${toSub(t)} を上の行の q₁ … q${toSub(t - 1)} が読む欄は、因果マスクが × で塞いでいる。上の行の q が読む k, v は前のステップと同じなので、その出力 h も変わらない。`}
+            ? " が k₁ の列を読む（紫の行、交点が q·k / √d のスコア）。"
+            : ` が k₁ … k${toSub(t)} の列を読む（紫の行、交点が q·k / √d のスコア）。新しい列 k${toSub(t)}, v${toSub(t)} を上の行の q₁ … q${toSub(t - 1)} が読む欄は、因果マスクが × で塞いでいる。上の行の q が読む k, v は前のステップと同じなので、その出力 h も変わらない。`}
         </>
       );
     case 3:
@@ -699,7 +713,7 @@ function phaseCaption(
           {"スコアに softmax をかけて重み "}
           <Sym base="a" sub="j" />
           {
-            " にする（合計 1）。紫の行の濃さが重み。上の行の q は新しい列を読まないので、その重みも前のステップのまま。"
+            " にする（合計 1）。紫の行の濃さが重み。上の行の q は新しい列を読まないので、その重みも前のステップのまま。ここまでは K だけを使い、V は次の加重和で初めて使う。"
           }
         </>
       );
@@ -856,6 +870,11 @@ function QkvTable({
           ? recomputeCell
           : ghostCell;
   };
+  // q·k と softmax は K だけ、加重和は V だけを使う
+  const focus: "k" | "v" | null =
+    phase === 2 || phase === 3 ? "k" : phase === 4 ? "v" : null;
+  const kvFocus = (j: number, kind: "k" | "v") =>
+    focus === null || j > step ? undefined : kind === focus ? "read" : "idle";
   const kvVisible = (j: number) => {
     const kv = rowState(j, step, phase, useCache);
     return kv !== "future" && kv !== "pending";
@@ -876,7 +895,7 @@ function QkvTable({
         })}
       >
         {
-          "行 i は q と出力 h、列 j は上に保存した k と v。交点は qᵢ · kⱼ から作る重みで、行ごとに上の v を重みで足すと h になる（softmax(QKᵀ)V と同じ向き）。"
+          "行 i は q と出力 h、列 j は上に保存した k と v。交点は qᵢ · kⱼ から作る重みで、行ごとに上の v を重みで足すと h になる（softmax(QKᵀ/√d)V と同じ向き）。"
         }
         {causal
           ? "右上の × が因果マスクで、上の行の q は後から来た列を読まない。"
@@ -962,11 +981,17 @@ function QkvTable({
               {model.tokens.map((tok, jdx) => {
                 const j = jdx + 1;
                 const kv = rowState(j, step, phase, useCache);
+                const f = kvFocus(j, kind);
                 return (
                   <span
                     key={`${kind}-${j}-${kv}`}
                     data-kv-state={kind === "k" ? kv : undefined}
-                    className={css({ justifySelf: "center" })}
+                    data-kv-focus={f}
+                    className={cx(
+                      css({ justifySelf: "center", rounded: "sm" }),
+                      f === "read" && readFocus,
+                      f === "idle" && readIdle,
+                    )}
                   >
                     <Cells
                       vertical
@@ -1001,31 +1026,48 @@ function QkvTable({
             />
           </span>
           <span
-            className={css({
-              gridColumn: "span 8",
-              pt: 2,
-              pb: 1,
-              fontSize: "xs",
-              fontWeight: "bold",
-              color: "text.primary",
-              textAlign: "center",
-              borderBottomWidth: 1,
-              borderColor: "border.default",
-              whiteSpace: "nowrap",
-            })}
+            className={cx(
+              css({
+                gridColumn: "span 8",
+                pt: 2,
+                pb: 1,
+                fontSize: "xs",
+                fontWeight: "bold",
+                color: "text.primary",
+                textAlign: "center",
+                borderBottomWidth: 1,
+                borderColor: "border.default",
+                whiteSpace: "nowrap",
+              }),
+              focus === "k" && formulaActive,
+            )}
           >
-            {"重み a = softmax(q·k)"}
+            {"重み a = softmax(q·k / √d)"}
           </span>
           <span
-            className={css({
-              pt: 2,
-              fontSize: "xs",
-              fontWeight: "bold",
-              color: "text.primary",
-              [WIDE]: { fontSize: "sm" },
-            })}
+            className={cx(
+              css({
+                pt: 2,
+                fontSize: "xs",
+                fontWeight: "bold",
+                color: "text.primary",
+                whiteSpace: "nowrap",
+                [WIDE]: { fontSize: "sm" },
+              }),
+              focus === "v" && formulaActive,
+            )}
           >
             出力
+            <span
+              className={css({
+                display: "block",
+                fontFamily: "mono",
+                fontWeight: "normal",
+                color: "text.secondary",
+              })}
+            >
+              h = a·V
+            </span>
           </span>
           <span className={cx(wideOnly, headerNote, css({ pt: 2 }))}>
             なぜ？

@@ -179,6 +179,24 @@ describe("kv-cache KvCacheAnimator", () => {
     expect(rowStates("data-kv-state")[0]).toBe("cached");
   });
 
+  it("reads K for the weights and V for the output", () => {
+    render(<KvCacheAnimator />);
+    fireEvent.click(screen.getByRole("button", { name: /brown/ }));
+    const next = screen.getByRole("button", { name: "1 フェーズ進む" });
+    const focus = () =>
+      Array.from(document.querySelectorAll("[data-kv-focus]")).map((el) =>
+        el.getAttribute("data-kv-focus"),
+      );
+    // phase 0: neither is read yet
+    expect(focus()).toEqual([]);
+    fireEvent.click(next);
+    fireEvent.click(next); // q·k: K columns 1..3 are read, V is idle
+    expect(focus()).toEqual(["read", "read", "read", "idle", "idle", "idle"]);
+    fireEvent.click(next);
+    fireEvent.click(next); // 加重和: V columns are read, K is idle
+    expect(focus()).toEqual(["idle", "idle", "idle", "read", "read", "read"]);
+  });
+
   it("jumps to a token when it is clicked", () => {
     render(<KvCacheAnimator />);
     fireEvent.click(screen.getByRole("button", { name: /fox/ }));
