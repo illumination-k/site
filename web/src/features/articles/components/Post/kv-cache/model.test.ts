@@ -89,6 +89,9 @@ describe("kv-cache model", () => {
     expect(formatBytes(1.5 * 1024 ** 3)).toBe("1.5 GiB");
     expect(formatBytes(40 * 1024 ** 3)).toBe("40 GiB");
     expect(formatBytes(-1)).toBe("—");
+    // rounding must not produce "1024 KiB": 1023.5 KiB rounds up to 1 MiB
+    expect(formatBytes(1023.5 * 1024)).toBe("1 MiB");
+    expect(formatBytes(1023.5 * 1024 ** 2)).toBe("1 GiB");
   });
 
   it("keeps earlier second-layer keys only under causal attention", () => {
@@ -107,6 +110,8 @@ describe("kv-cache model", () => {
 
   it("rejects an out-of-range position for the second-layer key", () => {
     expect(() => secondLayerKey(model, 4, 5, true)).toThrow(RangeError);
+    expect(() => secondLayerKey(model, 4, 1.5, true)).toThrow(RangeError);
+    expect(() => secondLayerKey(model, 4.5, 1, true)).toThrow(RangeError);
   });
 
   // The table in posts/techblog/ja/algorithm/kv-cache.md quotes these values.

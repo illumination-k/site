@@ -1,5 +1,5 @@
-import { fireEvent, render, screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { act, fireEvent, render, screen } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
 
 import {
   KvCacheAnimator,
@@ -195,6 +195,37 @@ describe("kv-cache KvCacheAnimator", () => {
     fireEvent.click(next);
     fireEvent.click(next); // 加重和: V columns are read, K is idle
     expect(focus()).toEqual(["idle", "idle", "idle", "read", "read", "read"]);
+  });
+
+  it("does not resume autoplay when stepping back after it finished", () => {
+    vi.useFakeTimers();
+    try {
+      render(<KvCacheAnimator />);
+      fireEvent.click(screen.getByRole("button", { name: /再生/ }));
+      // play to the very end (8 steps x phases, 1.6s each at 1x);
+      // advance one interval at a time so each step's next timer is scheduled
+      for (let i = 0; i < 60; i++) {
+        act(() => {
+          vi.advanceTimersByTime(1600);
+        });
+      }
+      const forwardButton = screen.getByRole("button", {
+        name: "1 フェーズ進む",
+      }) as HTMLButtonElement;
+      expect(forwardButton.disabled).toBe(true);
+
+      fireEvent.click(
+        screen.getByRole("button", { name: "1 フェーズ戻る" }),
+      );
+      expect(forwardButton.disabled).toBe(false);
+      // time passing must not auto-advance back to the end
+      act(() => {
+        vi.advanceTimersByTime(1600 * 5);
+      });
+      expect(forwardButton.disabled).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("jumps to a token when it is clicked", () => {

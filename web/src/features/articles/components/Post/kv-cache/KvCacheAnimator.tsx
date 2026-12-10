@@ -158,11 +158,14 @@ function Sym({ base, sub }: { base: string; sub?: ReactNode }) {
 // アニメーション自身の幅（コンテナクエリ）で切り替える。
 //   ~34rem: q, k, v を 1 ブロックずつ
 //   34rem~: 入力 → 矢印と「なぜ？」列を足す
-//   54rem~: q, k, v を 4 次元のセルに分けて数値を出す
+//   40rem~: q, k, v を 4 次元のセルに分けて数値を出す
+//   54rem~: セルと余白を大きくする
 const MID = "@container (min-width: 34rem)";
 const WIDE = "@container (min-width: 54rem)";
 const BELOW_MID = "@container (width < 34rem)";
-const BELOW_WIDE = "@container (width < 54rem)";
+// 数値とベクトルの全成分は、セルが小さくなる 40rem から出す。54rem (WIDE) まで
+// 隠すと、本文カラムがその幅に届かない一般的なノートPCでは数値が一切見えなかった。
+const BELOW_NUMERIC = "@container (width < 40rem)";
 
 const panel = css({
   bg: "bg.surface",
@@ -432,7 +435,7 @@ function MaskCells({
             {state === "masked" || state === "blocked" ? (
               "×"
             ) : (
-              <span className={css({ [BELOW_WIDE]: { display: "none" } })}>
+              <span className={css({ [BELOW_NUMERIC]: { display: "none" } })}>
                 {value}
               </span>
             )}
@@ -473,10 +476,10 @@ function Cells({
             cellBase,
             className,
             vertical && css({ [WIDE]: { h: "1.2rem" } }),
-            j > 0 && css({ [BELOW_WIDE]: { display: "none" } }),
+            j > 0 && css({ [BELOW_NUMERIC]: { display: "none" } }),
           )}
         >
-          <span className={css({ [BELOW_WIDE]: { display: "none" } })}>
+          <span className={css({ [BELOW_NUMERIC]: { display: "none" } })}>
             {show ? fmt(v, 1) : ""}
           </span>
         </span>
@@ -1385,20 +1388,29 @@ export function KvCacheAnimator() {
   const phase = pos % PHASE_COUNT;
   const attention = useMemo(() => attentionStep(model, step), [model, step]);
 
-  const forward = useCallback(
+  const advance = useCallback(
     () => setPos((p) => Math.min(p + 1, lastPos)),
     [lastPos],
   );
-  const backward = useCallback(() => setPos((p) => Math.max(p - 1, 0)), []);
+  // 手動の前後は再生を止める。止めないと、末尾で止まった後に ◀ を押した
+  // 瞬間に playing が残っていて自動再生が再開してしまう。
+  const forward = useCallback(() => {
+    setPlaying(false);
+    advance();
+  }, [advance]);
+  const backward = useCallback(() => {
+    setPlaying(false);
+    setPos((p) => Math.max(p - 1, 0));
+  }, []);
 
   // 末尾に達したら再生は自然に止まる（state は変えずに派生させる）。
   const isPlaying = playing && pos < lastPos;
 
   useEffect(() => {
     if (!isPlaying) return;
-    const id = window.setTimeout(forward, BASE_INTERVAL / speed);
+    const id = window.setTimeout(advance, BASE_INTERVAL / speed);
     return () => window.clearTimeout(id);
-  }, [isPlaying, pos, speed, forward]);
+  }, [isPlaying, pos, speed, advance]);
 
   const togglePlay = () => {
     if (isPlaying) {
