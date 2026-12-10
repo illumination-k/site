@@ -77,24 +77,37 @@ async function hydrateIslands() {
   const setCoverPlaygrounds = document.querySelectorAll<HTMLElement>(
     "[data-island='set-cover-playground']",
   );
-  if (cmpTrees.length === 0 && setCoverPlaygrounds.length === 0) return;
+  const idealSandboxDiagrams = document.querySelectorAll<HTMLElement>(
+    "[data-island='ideal-sandbox-diagram']",
+  );
+  if (
+    cmpTrees.length === 0 &&
+    setCoverPlaygrounds.length === 0 &&
+    idealSandboxDiagrams.length === 0
+  )
+    return;
 
   const [
     { createElement },
     { hydrateRoot },
     { CmpTree },
     { SetCoverPlayground },
+    { IdealSandboxDiagram },
   ] = await Promise.all([
     import("react"),
     import("react-dom/client"),
     import("@/features/articles/components/Post/CmpTree"),
     import("@/features/articles/components/Post/SetCoverPlayground"),
+    import("@/features/articles/components/Post/IdealSandboxDiagram"),
   ]);
   for (const el of cmpTrees) {
     hydrateRoot(el, createElement(CmpTree));
   }
   for (const el of setCoverPlaygrounds) {
     hydrateRoot(el, createElement(SetCoverPlayground));
+  }
+  for (const el of idealSandboxDiagrams) {
+    hydrateRoot(el, createElement(IdealSandboxDiagram));
   }
 }
 
