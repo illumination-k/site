@@ -263,8 +263,7 @@ export function formatBytes(bytes: number): string {
   if (rounded >= 1024 && unit < UNITS.length - 1) {
     rounded /= 1024;
     unit++;
-    const nextDigits =
-      rounded >= 100 || unit === 0 ? 0 : rounded >= 10 ? 1 : 2;
+    const nextDigits = rounded >= 100 || unit === 0 ? 0 : rounded >= 10 ? 1 : 2;
     rounded = Number(rounded.toFixed(nextDigits));
   }
   return `${rounded} ${UNITS[unit]}`;
