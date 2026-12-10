@@ -25,9 +25,11 @@ import {
  * 積み上がって残り続ける。この対比で「K, V は保存して使い回し、Q は毎回
  * 入れ替わる」ことを見せる。
  *
- * 表の中央には注意の範囲（行 i が読む列 j）を 8×8 の行列で置く。因果マスクで
- * 塞がれた上三角は ×。「双方向」に切り替えると × が外れ、新しい行が来るたびに
- * 上の行もそれを読んで出力 h_i が変わる様子を見せる。1 層の k, v は入力 x_i
+ * K と V の間には「k, v を読む q」を 8×8 の行列で置く。行 j は k_j, v_j の行と
+ * そろえ、列 i は q_i。今の q_t は紫の縦列になり、K の行 1 … t の横を通る。
+ * 新しい行の k_t, v_t を上の行の q が読む欄は因果マスクで塞がれて ×（左下）。
+ * 「双方向」に切り替えると × が外れ、新しい行が来るたびに上の行の q もそれを
+ * 読んで出力 h_i が変わる様子を見せる。1 層の k, v は入力 x_i
  * だけで決まるのでどちらでも変わらないが、h_i を入力にする次の層の k, v は
  * 変わってしまう。マスクが効いているのはこの h_i のところ。
  *
@@ -91,13 +93,13 @@ export type MaskCellState =
   "none" | "pending" | "read" | "active" | "masked" | "blocked" | "leak";
 
 /**
- * 注意の範囲を表す行列のセル（行 i が列 j の k を読むか）。
+ * 注意の範囲を表す行列のセル（q_i が k_j, v_j を読むか）。
  * - none: まだトークンがない
  * - pending: 新しい行・列だが、まだ読んでいない（q·k より前のフェーズ）
  * - read: 以前のステップで読んだ
  * - active: 今のステップで q_t が読んでいる
- * - masked: 因果マスクで塞がれている（上三角の ×）
- * - blocked: 上の行から新しい行への読み込みを、マスクが今まさに塞いでいる
+ * - masked: 因果マスクで塞がれている（j > i の ×）
+ * - blocked: 上の行の q が新しい行の k, v を読むのを、マスクが今まさに塞いでいる
  * - leak: 双方向で、上の行が新しい行を読んでしまう
  */
 export function maskCellState(
@@ -368,41 +370,42 @@ const outputChip: Record<OutputState, string> = {
 
 // ---------------------------------------------------------------- parts
 
-/** 注意の範囲の 1 行分（行 i が読む列 j = 1 … n）。 */
+/**
+ * 「k, v を読む q」の 1 行分。表の行 j（k_j, v_j）を、q_1 … q_n のどれが
+ * 読むかを横に並べる。
+ */
 function MaskRow({
-  i,
+  j,
   n,
   step,
   phase,
   causal,
   weights,
 }: {
-  i: number;
+  j: number;
   n: number;
   step: number;
   phase: number;
   causal: boolean;
   weights: readonly number[];
 }) {
+  // softmax 以降は、q_t の列の濃さを k_j に付く重みにする
+  const opacity =
+    phase >= 3 ? 0.25 + 0.75 * Math.min(1, weights[j - 1] * 2) : undefined;
   return (
     <span
-      data-mask-row={i}
+      data-mask-row={j}
       className={css({ display: "inline-flex", gap: "1px" })}
     >
-      {Array.from({ length: n }, (_, jdx) => {
-        const j = jdx + 1;
+      {Array.from({ length: n }, (_, idx) => {
+        const i = idx + 1;
         const state = maskCellState(i, j, step, phase, causal);
-        // softmax 以降は、今読んでいる行の濃さを重みにする
-        const opacity =
-          state === "active" && phase >= 3
-            ? 0.25 + 0.75 * Math.min(1, weights[jdx] * 2)
-            : undefined;
         return (
           <span
-            key={j}
+            key={i}
             data-mask={state}
             className={cx(maskCellBase, maskCell[state])}
-            style={opacity === undefined ? undefined : { opacity }}
+            style={state === "active" && opacity ? { opacity } : undefined}
           >
             {state === "masked" || state === "blocked" ? "×" : ""}
           </span>
@@ -654,7 +657,9 @@ function phaseCaption(
       return (
         <>
           <Sym base="q" sub={t} />
-          {` が k₁ … k${toSub(t)} を読む（注意の範囲の行 ${t}）。上の行から新しい行 ${t} への読み込みは、因果マスクが × で塞いでいる。上の行が読む範囲は前のステップと同じままになる。`}
+          {t === 1
+            ? " が k₁ を読む（紫の列）。"
+            : ` が k₁ … k${toSub(t)} を読む（紫の列）。新しい行の k${toSub(t)}, v${toSub(t)} を上の行の q₁ … q${toSub(t - 1)} が読む欄は、因果マスクが × で塞いでいる。上の行の q が読む k, v は前のステップと同じなので、その出力 h も変わらない。`}
         </>
       );
     case 3:
@@ -662,7 +667,9 @@ function phaseCaption(
         <>
           {"スコアに softmax をかけて重み "}
           <Sym base="a" sub="i" />
-          {` にする（合計 1）。行 ${t} の色の濃さが重み。上の行は新しい列を読まないので、その重みも前のステップのまま。`}
+          {
+            " にする（合計 1）。紫の列の濃さが重み。上の行の q は新しい k を読まないので、その重みも前のステップのまま。"
+          }
         </>
       );
     default:
@@ -687,8 +694,8 @@ function bidirectionalCaption(t: number, phase: number): ReactNode {
         <>
           <Sym base="q" sub={t} />
           {` が k₁ … k${toSub(t)} を読むだけでなく、マスクがないので上の行の q₁ … q${toSub(t - 1)} も新しい行の `}
-          <Sym base="k" sub={t} />
-          {" を読む（オレンジ）。だから過去の q も捨てられない。"}
+          <Sym base="k" sub={t} />, <Sym base="v" sub={t} />
+          {` を読む（行 ${t} のオレンジ）。だから過去の q も捨てられない。`}
         </>
       );
     case 3:
@@ -773,8 +780,9 @@ function ColumnHeader({
  *
  * 「なぜ保存してよいか」を形で見せるため、行頭に入力 x_i を置き、そこから
  * 同じ行の q, k, v へ横向きの矢印を引く。行 i の値は行 i の入力だけで
- * 決まる。中央の「注意の範囲」は行 i が読む列 j を示し、因果マスクで
- * 塞がれた上三角に × を置く。右の h_i は行 i の出力（次の層の入力）。
+ * 決まる。K と V の間の「k, v を読む q」は、行 j の k_j, v_j をどの q_i が
+ * 読むかを示し、因果マスクで塞がれた欄に × を置く。右の h_i は行 i の出力
+ * （次の層の入力）。
  */
 function QkvTable({
   model,
@@ -817,8 +825,8 @@ function QkvTable({
         <sub>i</sub>
         {" だけから作られる。"}
         {causal
-          ? "注意の範囲は下三角だけで、上の行が下の行を読むことはない（× が因果マスク）。"
-          : "双方向では注意の範囲が全体に広がり、上の行も下の行を読む。"}
+          ? "「k, v を読む q」は各行の k, v をどの q が読むかを示す。左下の × が因果マスクで、下の行の k, v を上の行の q が読むことはない。"
+          : "双方向では × がなくなり、下の行の k, v を上の行の q も読む。"}
       </div>
       <div className={css({ overflowX: "auto", pb: 1 })}>
         <div
@@ -872,14 +880,14 @@ function QkvTable({
                 [WIDE]: { fontSize: "sm" },
               })}
             >
-              注意の範囲
+              k, v を読む q
             </span>
             <span
               className={css({
                 display: "inline-flex",
                 gap: "1px",
                 fontSize: "2xs",
-                color: "text.tertiary",
+                color: "kvCache.q",
               })}
             >
               {Array.from({ length: n }, (_, jdx) => (
@@ -1081,9 +1089,9 @@ function QkvTable({
                   />
                 </span>
 
-                {/* 注意の範囲: 行 i が読む列。上三角の × が因果マスク */}
+                {/* k_i, v_i をどの q が読むか。× が因果マスク */}
                 <MaskRow
-                  i={i}
+                  j={i}
                   n={n}
                   step={step}
                   phase={phase}
@@ -1152,12 +1160,17 @@ export function rowNote(
   causal = true,
 ): string | null {
   if (i > step) return null;
-  if (i === step) return useCache && phase >= 1 ? "＋ k, v を保存" : null;
-  if (!causal && phase >= 2) {
-    return phase >= 4
-      ? "h が変わる → 次の層の k, v は作り直し"
-      : "新しい行も読む → 重みが変わる";
+  const scoring = phase === 2 || phase === 3;
+  if (i === step) {
+    if (scoring && step > 1) {
+      return causal
+        ? "上の行の q には読まれない（×）"
+        : "上の行の q にも読まれる";
+    }
+    return useCache && phase >= 1 ? "＋ k, v を保存" : null;
   }
+  if (scoring) return `q${toSub(step)} に読まれる`;
+  if (!causal && phase >= 4) return "h が変わる → 次の層の k, v は作り直し";
   if (!useCache) return "作り直しても前回と同じ値";
   switch (phase) {
     case 0:
@@ -1166,9 +1179,6 @@ export function rowNote(
         : "入力は同じ → k, v 不変";
     case 1:
       return `step ${i} で保存したまま`;
-    case 2:
-    case 3:
-      return "新しい行は × で読まない";
     default:
       return "h も前のまま";
   }
@@ -1189,8 +1199,11 @@ function RowNote({
 }) {
   const note = rowNote(i, step, phase, useCache, causal);
   if (!note) return null;
+  const alarm =
+    !causal &&
+    (i < step ? phase >= 4 : step > 1 && (phase === 2 || phase === 3));
   const tone =
-    !useCache || (!causal && i < step && phase >= 2)
+    !useCache || alarm
       ? css({ borderColor: "kvCache.recompute", color: "text.secondary" })
       : i === step
         ? css({ borderColor: "kvCache.k", color: "text.primary" })
