@@ -70,45 +70,54 @@ function setUpImageZoom() {
   });
 }
 
-async function hydrateIslands() {
-  const cmpTrees = document.querySelectorAll<HTMLElement>(
-    "[data-island='cmp-tree']",
-  );
-  const setCoverPlaygrounds = document.querySelectorAll<HTMLElement>(
-    "[data-island='set-cover-playground']",
-  );
-  const idealSandboxDiagrams = document.querySelectorAll<HTMLElement>(
-    "[data-island='ideal-sandbox-diagram']",
-  );
-  if (
-    cmpTrees.length === 0 &&
-    setCoverPlaygrounds.length === 0 &&
-    idealSandboxDiagrams.length === 0
-  )
-    return;
+/**
+ * `[data-island]` mount points rendered by the `*Island` MDX components.
+ * Each component is loaded only when its marker is on the page.
+ */
+const ISLANDS: Record<string, () => Promise<import("react").ComponentType>> = {
+  "cmp-tree": () =>
+    import("@/features/articles/components/Post/CmpTree").then(
+      (m) => m.CmpTree,
+    ),
+  "set-cover-playground": () =>
+    import("@/features/articles/components/Post/SetCoverPlayground").then(
+      (m) => m.SetCoverPlayground,
+    ),
+  "ideal-sandbox-diagram": () =>
+    import("@/features/articles/components/Post/IdealSandboxDiagram").then(
+      (m) => m.IdealSandboxDiagram,
+    ),
+  "kv-cache-animator": () =>
+    import("@/features/articles/components/Post/kv-cache/KvCacheAnimator").then(
+      (m) => m.KvCacheAnimator,
+    ),
+  "kv-memory-calculator": () =>
+    import("@/features/articles/components/Post/kv-cache/KvMemoryCalculator").then(
+      (m) => m.KvMemoryCalculator,
+    ),
+};
 
-  const [
-    { createElement },
-    { hydrateRoot },
-    { CmpTree },
-    { SetCoverPlayground },
-    { IdealSandboxDiagram },
-  ] = await Promise.all([
+async function hydrateIslands() {
+  const targets = Object.entries(ISLANDS)
+    .map(([name, load]) => ({
+      load,
+      elements: document.querySelectorAll<HTMLElement>(
+        `[data-island='${name}']`,
+      ),
+    }))
+    .filter(({ elements }) => elements.length > 0);
+  if (targets.length === 0) return;
+
+  const [{ createElement }, { hydrateRoot }] = await Promise.all([
     import("react"),
     import("react-dom/client"),
-    import("@/features/articles/components/Post/CmpTree"),
-    import("@/features/articles/components/Post/SetCoverPlayground"),
-    import("@/features/articles/components/Post/IdealSandboxDiagram"),
   ]);
-  for (const el of cmpTrees) {
-    hydrateRoot(el, createElement(CmpTree));
-  }
-  for (const el of setCoverPlaygrounds) {
-    hydrateRoot(el, createElement(SetCoverPlayground));
-  }
-  for (const el of idealSandboxDiagrams) {
-    hydrateRoot(el, createElement(IdealSandboxDiagram));
-  }
+  await Promise.all(
+    targets.map(async ({ load, elements }) => {
+      const Component = await load();
+      for (const el of elements) hydrateRoot(el, createElement(Component));
+    }),
+  );
 }
 
 setUpCopyButtons();

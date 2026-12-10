@@ -34,6 +34,32 @@ export default defineConfig({
           from: { opacity: "0" },
           to: { opacity: "1" },
         },
+        // KV cache article: a new query replaces the old one...
+        kvCacheQEnter: {
+          "0%": { opacity: "0", transform: "translateY(-10px) scale(0.85)" },
+          "60%": {
+            opacity: "1",
+            transform: "translateY(0) scale(1.08)",
+            boxShadow:
+              "0 0 0 4px color-mix(in srgb, var(--colors-kv-cache-q) 35%, transparent)",
+          },
+          "100%": { transform: "none", boxShadow: "none" },
+        },
+        kvCacheQLeave: {
+          from: { opacity: "1", transform: "none" },
+          to: { opacity: "0.15", transform: "translateY(6px) scale(0.92)" },
+        },
+        // ...while keys/values slide into the cache and stay there.
+        kvCacheKvEnter: {
+          "0%": { opacity: "0", transform: "translateX(-36px)" },
+          "65%": {
+            opacity: "1",
+            transform: "translateX(0)",
+            boxShadow:
+              "0 0 0 4px color-mix(in srgb, var(--colors-kv-cache-k) 30%, transparent)",
+          },
+          "100%": { boxShadow: "none" },
+        },
         scaleIn: {
           from: { opacity: "0", transform: "scale(0.9)" },
           to: { opacity: "1", transform: "scale(1)" },
@@ -82,6 +108,15 @@ export default defineConfig({
           draft: {
             bg: { value: { base: "#f3f4f6", _dark: "#1c1917" } },
             text: { value: { base: "#4b5563", _dark: "#a8a29e" } },
+          },
+          // KV cache article roles (q / k / v / recompute). Validated as a categorical set (CVD and
+          // contrast) against both chart surfaces; always paired with a text
+          // label (q / k / v / 再計算), never color alone.
+          kvCache: {
+            q: { value: { base: "#7c3aed", _dark: "#8b5cf6" } },
+            k: { value: { base: "#0284c7", _dark: "#0ea5e9" } },
+            v: { value: { base: "#059669", _dark: "#10b981" } },
+            recompute: { value: { base: "#ea580c", _dark: "#ea580c" } },
           },
           aiGenerated: {
             bg: { value: { base: "#ede9fe", _dark: "#1e1b4b" } },
