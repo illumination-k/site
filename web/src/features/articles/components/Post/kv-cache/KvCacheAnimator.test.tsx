@@ -202,10 +202,13 @@ describe("kv-cache KvCacheAnimator", () => {
     try {
       render(<KvCacheAnimator />);
       fireEvent.click(screen.getByRole("button", { name: /再生/ }));
-      // play to the very end (8 steps x phases, 1.6s each at 1x)
-      act(() => {
-        vi.advanceTimersByTime(1600 * 60);
-      });
+      // play to the very end (8 steps x phases, 1.6s each at 1x);
+      // advance one interval at a time so each step's next timer is scheduled
+      for (let i = 0; i < 60; i++) {
+        act(() => {
+          vi.advanceTimersByTime(1600);
+        });
+      }
       const forwardButton = screen.getByRole("button", {
         name: "1 フェーズ進む",
       }) as HTMLButtonElement;
