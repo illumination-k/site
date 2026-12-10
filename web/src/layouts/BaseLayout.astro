@@ -21,6 +21,9 @@ const dict = await getDictionary(locale);
 const GA_TRACKING_ID = "G-5X44HTLX5D";
 const ADSENSE_PUBLISHER_ID = "ca-pub-3483824909024831";
 const isProd = import.meta.env.PROD;
+// `site` in astro.config.mjs is the canonical production origin.
+const GA_HOSTNAME = new URL(Astro.site ?? "https://illumination-k.dev")
+  .hostname;
 ---
 
 <!doctype html>
@@ -66,20 +69,27 @@ const isProd = import.meta.env.PROD;
           crossorigin="anonymous"
           src={`https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${ADSENSE_PUBLISHER_ID}`}
         />
-        <script
-          is:inline
-          async
-          src={`https://www.googletagmanager.com/gtag/js?id=${GA_TRACKING_ID}`}
-        />
-        <script is:inline define:vars={{ GA_TRACKING_ID }}>
-          window.dataLayer = window.dataLayer || [];
-          function gtag() {
-            // gtag.js expects the Arguments object itself, not an array.
-            // eslint-disable-next-line prefer-rest-params
-            dataLayer.push(arguments);
+        <!--
+          Preview deployments (`<branch>.site.pages.dev`) are production
+          builds too, so `isProd` alone cannot tell them apart. Only load GA
+          on the canonical host to keep previews out of the analytics data.
+        -->
+        <script is:inline define:vars={{ GA_TRACKING_ID, GA_HOSTNAME }}>
+          if (location.hostname === GA_HOSTNAME) {
+            window.dataLayer = window.dataLayer || [];
+            window.gtag = function () {
+              // gtag.js expects the Arguments object itself, not an array.
+              // eslint-disable-next-line prefer-rest-params
+              window.dataLayer.push(arguments);
+            };
+            window.gtag("js", new Date());
+            window.gtag("config", GA_TRACKING_ID);
+            const s = document.createElement("script");
+            s.async = true;
+            s.src =
+              "https://www.googletagmanager.com/gtag/js?id=" + GA_TRACKING_ID;
+            document.head.appendChild(s);
           }
-          gtag("js", new Date());
-          gtag("config", GA_TRACKING_ID);
         </script>
       </>
     )}
