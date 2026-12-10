@@ -10,7 +10,6 @@ import { css, cx } from "@/styled-system/css";
 
 import {
   type AttentionStep,
-  DIM,
   type ToyModel,
   attentionStep,
   buildToyModel,
@@ -25,6 +24,12 @@ import {
  * 進むたびに Q は「その行だけ」が光って前の行は捨てられ、K と V は行が
  * 積み上がって残り続ける。この対比で「K, V は保存して使い回し、Q は毎回
  * 入れ替わる」ことを見せる。
+ *
+ * 表の中央には注意の範囲（行 i が読む列 j）を 8×8 の行列で置く。因果マスクで
+ * 塞がれた上三角は ×。「双方向」に切り替えると × が外れ、新しい行が来るたびに
+ * 上の行もそれを読んで出力 h_i が変わる様子を見せる。1 層の k, v は入力 x_i
+ * だけで決まるのでどちらでも変わらないが、h_i を入力にする次の層の k, v は
+ * 変わってしまう。マスクが効いているのはこの h_i のところ。
  *
  * 表示している数値はすべて `model.ts` の玩具モデル（1 層・1 ヘッド・d = 4）の
  * 実際の計算結果。描画は素の HTML + PandaCSS で、依存は増やさない。
@@ -60,23 +65,72 @@ export function rowState(
 }
 
 export type QueryState =
-  "future" | "current" | "leaving" | "discarded" | "recompute";
+  "future" | "current" | "leaving" | "discarded" | "reused" | "recompute";
 
 /**
  * Q 列の行 i の状態。Q は現在のトークンの 1 行しか使わない。
  * キャッシュありでは過去の q は捨てられ（直前の 1 行は消えていく様子を
  * 見せる）、キャッシュなしでは使わないのに作り直される。
+ * 双方向では上の行も新しい行を読むので、過去の q も捨てられない。
  */
 export function queryState(
   i: number,
   step: number,
   phase: number,
   useCache: boolean,
+  causal = true,
 ): QueryState {
   if (i > step) return "future";
   if (i === step) return "current";
   if (!useCache) return "recompute";
+  if (!causal) return "reused";
   return i === step - 1 && phase === 0 ? "leaving" : "discarded";
+}
+
+export type MaskCellState =
+  "none" | "pending" | "read" | "active" | "masked" | "blocked" | "leak";
+
+/**
+ * 注意の範囲を表す行列のセル（行 i が列 j の k を読むか）。
+ * - none: まだトークンがない
+ * - pending: 新しい行・列だが、まだ読んでいない（q·k より前のフェーズ）
+ * - read: 以前のステップで読んだ
+ * - active: 今のステップで q_t が読んでいる
+ * - masked: 因果マスクで塞がれている（上三角の ×）
+ * - blocked: 上の行から新しい行への読み込みを、マスクが今まさに塞いでいる
+ * - leak: 双方向で、上の行が新しい行を読んでしまう
+ */
+export function maskCellState(
+  i: number,
+  j: number,
+  step: number,
+  phase: number,
+  causal: boolean,
+): MaskCellState {
+  if (i > step || j > step) return "none";
+  const scored = phase >= 2;
+  if (i === step) return scored ? "active" : "pending";
+  if (j <= i) return "read";
+  if (causal) return j === step && scored ? "blocked" : "masked";
+  if (j < step) return "read";
+  return scored ? "leak" : "pending";
+}
+
+export type OutputState = "future" | "pending" | "new" | "kept" | "changed";
+
+/**
+ * 行 i の出力 h_i（次の層の入力）の状態。因果なら一度作った h_i はそのまま。
+ * 双方向では新しい行を読むたびに、上の行の h_i も作り直しになる。
+ */
+export function outputState(
+  i: number,
+  step: number,
+  phase: number,
+  causal: boolean,
+): OutputState {
+  if (i > step) return "future";
+  if (i === step) return phase >= 4 ? "new" : "pending";
+  return !causal && phase >= 4 ? "changed" : "kept";
 }
 
 function fmt(x: number, digits = 2): string {
@@ -99,13 +153,13 @@ function Sym({ base, sub }: { base: string; sub?: ReactNode }) {
 
 // 記事の本文カラムに埋め込むので、レイアウトは画面幅ではなく
 // アニメーション自身の幅（コンテナクエリ）で切り替える。
-//   ~34rem: Q / K / V の色ブロックだけ
-//   34rem~: 入力 → 矢印、スコア列、「なぜ？」列を足す
-//   58rem~: セルに数値を出す
+//   ~34rem: q, k, v を 1 ブロックずつ + 注意の範囲 + h
+//   34rem~: 入力 → 矢印と「なぜ？」列を足す
+//   62rem~: q, k, v を 4 次元のセルに分けて数値を出す
 const MID = "@container (min-width: 34rem)";
-const WIDE = "@container (min-width: 58rem)";
+const WIDE = "@container (min-width: 62rem)";
 const BELOW_MID = "@container (width < 34rem)";
-const BELOW_WIDE = "@container (width < 58rem)";
+const BELOW_WIDE = "@container (width < 62rem)";
 
 const panel = css({
   bg: "bg.surface",
@@ -167,10 +221,10 @@ const segment = css({
 });
 
 const cellBase = css({
-  // 幅が足りないときは数値を省いた色ブロックにして、Q / K / V を一度に見せる。
-  w: "1.05rem",
+  // 幅が足りないときはベクトル 1 本を 1 ブロックで表し、Q / K / V を一度に見せる。
+  w: "1.4rem",
   h: 5,
-  [MID]: { w: "1.1rem", h: 6 },
+  [MID]: { w: "1.8rem", h: 6 },
   [WIDE]: { w: "2.2rem", h: 7 },
   display: "inline-flex",
   alignItems: "center",
@@ -233,7 +287,7 @@ const kvEnter = css({
   ...noMotion,
 });
 
-/** 幅が狭いときは省く列（矢印・スコア・重み・状態）。 */
+/** 幅が狭いときは省く列（矢印・「なぜ？」）。 */
 const wideOnly = css({ [BELOW_MID]: { display: "none" } });
 
 const badge = css({
@@ -248,7 +302,115 @@ const badge = css({
   borderWidth: 1,
 });
 
+const maskCellBase = css({
+  w: "0.6rem",
+  h: 5,
+  [MID]: { w: "0.7rem", h: 6 },
+  [WIDE]: { w: "1.1rem", h: 7 },
+  display: "inline-flex",
+  alignItems: "center",
+  justifyContent: "center",
+  fontSize: "2xs",
+  lineHeight: 1,
+  overflow: "hidden",
+  rounded: "xs",
+  transition: "background, border-color, color",
+  transitionDuration: "normal",
+});
+
+const maskCell: Record<MaskCellState, string> = {
+  none: css({}),
+  pending: css({
+    borderWidth: 1,
+    borderStyle: "dashed",
+    borderColor: "kvCache.q/50",
+  }),
+  read: css({ bg: "text.tertiary/25" }),
+  active: css({ bg: "kvCache.q" }),
+  masked: css({ color: "text.tertiary/60", bg: "bg.elevated" }),
+  blocked: css({
+    color: "kvCache.q",
+    fontWeight: "bold",
+    borderWidth: 1,
+    borderColor: "kvCache.q",
+    bg: "bg.surface",
+  }),
+  leak: css({ bg: "kvCache.recompute" }),
+};
+
+const outputChipBase = css({
+  w: "1.8rem",
+  h: 5,
+  [MID]: { h: 6 },
+  [WIDE]: { w: "2.2rem", h: 7 },
+  display: "inline-flex",
+  alignItems: "center",
+  justifyContent: "center",
+  fontSize: "2xs",
+  rounded: "sm",
+  borderWidth: 1,
+  color: "text.primary",
+  transition: "background, border-color",
+  transitionDuration: "normal",
+});
+
+const outputChip: Record<OutputState, string> = {
+  future: ghostCell,
+  pending: ghostCell,
+  new: css({
+    borderColor: "accent.primary",
+    bg: "accent.muted",
+    borderWidth: 2,
+  }),
+  kept: css({ borderColor: "border.default", bg: "bg.elevated" }),
+  changed: recomputeCell,
+};
+
 // ---------------------------------------------------------------- parts
+
+/** 注意の範囲の 1 行分（行 i が読む列 j = 1 … n）。 */
+function MaskRow({
+  i,
+  n,
+  step,
+  phase,
+  causal,
+  weights,
+}: {
+  i: number;
+  n: number;
+  step: number;
+  phase: number;
+  causal: boolean;
+  weights: readonly number[];
+}) {
+  return (
+    <span
+      data-mask-row={i}
+      className={css({ display: "inline-flex", gap: "1px" })}
+    >
+      {Array.from({ length: n }, (_, jdx) => {
+        const j = jdx + 1;
+        const state = maskCellState(i, j, step, phase, causal);
+        // softmax 以降は、今読んでいる行の濃さを重みにする
+        const opacity =
+          state === "active" && phase >= 3
+            ? 0.25 + 0.75 * Math.min(1, weights[jdx] * 2)
+            : undefined;
+        return (
+          <span
+            key={j}
+            data-mask={state}
+            className={cx(maskCellBase, maskCell[state])}
+            style={opacity === undefined ? undefined : { opacity }}
+          >
+            {state === "masked" || state === "blocked" ? "×" : ""}
+          </span>
+        );
+      })}
+    </span>
+  );
+}
 
 function Cells({
   values,
@@ -262,7 +424,14 @@ function Cells({
   return (
     <span className={css({ display: "inline-flex", gap: 1 })}>
       {values.map((v, j) => (
-        <span key={j} className={cx(cellBase, className)}>
+        <span
+          key={j}
+          className={cx(
+            cellBase,
+            className,
+            j > 0 && css({ [BELOW_WIDE]: { display: "none" } }),
+          )}
+        >
           <span className={css({ [BELOW_WIDE]: { display: "none" } })}>
             {show ? fmt(v, 1) : ""}
           </span>
@@ -420,9 +589,11 @@ function phaseCaption(
   step: number,
   phase: number,
   useCache: boolean,
+  causal: boolean,
 ): ReactNode {
   const t = step;
   const tri = (t * (t + 1)) / 2;
+  if (!causal && t > 1 && phase >= 2) return bidirectionalCaption(t, phase);
   switch (phase) {
     case 0:
       if (!useCache) {
@@ -455,6 +626,9 @@ function phaseCaption(
           {
             " は何も変わっていないので、そこから作った k, v も変わらない。だから前のステップの値をそのまま使ってよい。"
           }
+          {causal
+            ? ""
+            : "この層の k, v は入力だけで決まるので、双方向でもここまでは同じ。"}
         </>
       );
     case 1:
@@ -480,7 +654,7 @@ function phaseCaption(
       return (
         <>
           <Sym base="q" sub={t} />
-          {` が上の行の k₁ … k${toSub(t)} を読みに行く。読むのは下の行から上の行への一方向だけで、上の行が下の行を読むことはない（因果マスク）。だから新しい行が増えても上の行は変わらない。`}
+          {` が k₁ … k${toSub(t)} を読む（注意の範囲の行 ${t}）。上の行から新しい行 ${t} への読み込みは、因果マスクが × で塞いでいる。上の行が読む範囲は前のステップと同じままになる。`}
         </>
       );
     case 3:
@@ -488,21 +662,45 @@ function phaseCaption(
         <>
           {"スコアに softmax をかけて重み "}
           <Sym base="a" sub="i" />
-          {" にする（合計 1）。因果マスクにより "}
-          <Sym base="i" />
-          {` ≤ ${t} の位置だけが対象。`}
+          {` にする（合計 1）。行 ${t} の色の濃さが重み。上の行は新しい列を読まないので、その重みも前のステップのまま。`}
         </>
       );
     default:
       return (
         <>
-          {"保存済みの V を重み付きで足し合わせて出力 "}
-          <Sym base="o" sub={t} /> = Σ <Sym base="a" sub="i" />
+          {"保存済みの V を重みで足し合わせて出力 "}
+          <Sym base="h" sub={t} /> = Σ <Sym base="a" sub="i" />
           <Sym base="v" sub="i" />
-          {" を得る。"}
-          {useCache
-            ? "キャッシュありでも、なしと完全に同じ値になる。"
-            : "結果はキャッシュありと同じだが、計算量が違う。"}
+          {
+            " を得る。h は次の層の入力で、次の層の k, v はここから作られる。上の行の h は変わらないので、次の層の k, v も保存しておける。"
+          }
+        </>
+      );
+  }
+}
+
+/** 双方向の注意で、上の行が新しい行を読んでしまうときの説明。 */
+function bidirectionalCaption(t: number, phase: number): ReactNode {
+  switch (phase) {
+    case 2:
+      return (
+        <>
+          <Sym base="q" sub={t} />
+          {` が k₁ … k${toSub(t)} を読むだけでなく、マスクがないので上の行の q₁ … q${toSub(t - 1)} も新しい行の `}
+          <Sym base="k" sub={t} />
+          {" を読む（オレンジ）。だから過去の q も捨てられない。"}
+        </>
+      );
+    case 3:
+      return "どの行の softmax にも新しい列の項が加わり、分母が増える。上の行の重みも全部変わる。";
+    default:
+      return (
+        <>
+          {"上の行の出力 "}
+          <Sym base="h" sub={1} /> … <Sym base="h" sub={t - 1} />
+          {
+            " も変わる（オレンジ）。この層の k, v は入力 x から作るので変わらないが、h を入力にする次の層の k, v は全部作り直しになる。"
+          }
         </>
       );
   }
@@ -533,7 +731,7 @@ function ColumnHeader({
           alignItems: "center",
           gap: 1,
           fontSize: "xs",
-          [MID]: { gap: 1.5, fontSize: "sm" },
+          [WIDE]: { gap: 1.5, fontSize: "sm" },
           fontWeight: "bold",
           color: "text.primary",
           whiteSpace: "nowrap",
@@ -546,15 +744,22 @@ function ColumnHeader({
             roleSwatch[role],
           )}
         />
-        {title}
+        {/* 狭いときは列幅を食わないよう Q / K / V の 1 文字だけにする */}
+        <span className={css({ [BELOW_MID]: { display: "none" } })}>
+          {title}
+        </span>
+        <span className={css({ [MID]: { display: "none" } })}>
+          {role.toUpperCase()}
+        </span>
       </span>
       <span
         className={css({
           fontSize: "2xs",
           color: "text.secondary",
-          maxW: "5.5rem",
-          [WIDE]: { whiteSpace: "nowrap", maxW: "none" },
+          maxW: "4.5rem",
           lineHeight: "1.3",
+          [BELOW_MID]: { display: "none" },
+          [WIDE]: { whiteSpace: "nowrap", maxW: "none" },
         })}
       >
         {note}
@@ -568,30 +773,26 @@ function ColumnHeader({
  *
  * 「なぜ保存してよいか」を形で見せるため、行頭に入力 x_i を置き、そこから
  * 同じ行の q, k, v へ横向きの矢印を引く。行 i の値は行 i の入力だけで
- * 決まる。スコア列には新しい q が上の行を読む上向きの矢印を引く。
- * 読むのは下から上への一方向だけなので、行が増えても上の行は変わらない。
+ * 決まる。中央の「注意の範囲」は行 i が読む列 j を示し、因果マスクで
+ * 塞がれた上三角に × を置く。右の h_i は行 i の出力（次の層の入力）。
  */
 function QkvTable({
   model,
   step,
   phase,
   useCache,
+  causal,
   attention,
 }: {
   model: ToyModel;
   step: number;
   phase: number;
   useCache: boolean;
+  causal: boolean;
   attention: AttentionStep;
 }) {
+  const n = model.tokens.length;
   const storedRows = phase === 0 ? step - 1 : step;
-  const mono = css({
-    fontFamily: "mono",
-    fontSize: "2xs",
-    color: "text.primary",
-    fontVariantNumeric: "tabular-nums",
-    whiteSpace: "nowrap",
-  });
   const headerNote = css({
     fontSize: "2xs",
     color: "text.secondary",
@@ -614,29 +815,28 @@ function QkvTable({
       >
         {"行 i の q, k, v は、同じ行の入力 x"}
         <sub>i</sub>
-        {
-          " だけから作られる。新しい行は上の行を読むが、上の行が下の行を読むことはない。"
-        }
+        {" だけから作られる。"}
+        {causal
+          ? "注意の範囲は下三角だけで、上の行が下の行を読むことはない（× が因果マスク）。"
+          : "双方向では注意の範囲が全体に広がり、上の行も下の行を読む。"}
       </div>
       <div className={css({ overflowX: "auto", pb: 1 })}>
         <div
           className={css({
             display: "grid",
-            gridTemplateColumns: "auto auto auto auto",
+            gridTemplateColumns: "repeat(6, auto)",
             alignItems: "center",
             columnGap: 1,
             rowGap: 0.5,
             [MID]: {
-              gridTemplateColumns:
-                "auto auto auto auto minmax(4rem, auto) auto minmax(6rem, 1fr)",
+              gridTemplateColumns: "repeat(7, auto) minmax(5rem, 1fr)",
               rowGap: 1,
             },
             [WIDE]: {
-              gridTemplateColumns:
-                "auto auto auto auto minmax(5.5rem, auto) auto minmax(11rem, auto)",
-              columnGap: 2.5,
+              gridTemplateColumns: "repeat(7, auto) minmax(9rem, 1fr)",
+              columnGap: 2,
             },
-            minW: "max-content",
+            minW: "min-content",
           })}
         >
           {/* header */}
@@ -645,7 +845,13 @@ function QkvTable({
           <ColumnHeader
             role="q"
             title="Q"
-            note={useCache ? "毎ステップ入れ替わる" : "毎回全部作り直す"}
+            note={
+              !useCache
+                ? "毎回全部作り直す"
+                : causal
+                  ? "毎ステップ入れ替わる"
+                  : "上の行の q も使う"
+            }
           />
           <ColumnHeader
             role="k"
@@ -656,18 +862,42 @@ function QkvTable({
                 : "毎回全部作り直す"
             }
           />
-          <span className={cx(wideOnly, headerNote)}>
-            {phase === 2 ? (
-              <>
-                {"↑ "}
-                <Sym base="q" sub={step} />
-                {"·k が上を読む"}
-              </>
-            ) : phase >= 3 ? (
-              "重み a"
-            ) : (
-              ""
-            )}
+          <span className={css({ display: "grid", gap: 0.5, pb: 1 })}>
+            <span
+              className={css({
+                fontSize: "xs",
+                fontWeight: "bold",
+                color: "text.primary",
+                whiteSpace: "nowrap",
+                [WIDE]: { fontSize: "sm" },
+              })}
+            >
+              注意の範囲
+            </span>
+            <span
+              className={css({
+                display: "inline-flex",
+                gap: "1px",
+                fontSize: "2xs",
+                color: "text.tertiary",
+              })}
+            >
+              {Array.from({ length: n }, (_, jdx) => (
+                <span
+                  key={jdx}
+                  className={cx(
+                    maskCellBase,
+                    css({
+                      h: "auto",
+                      [MID]: { h: "auto" },
+                      [WIDE]: { h: "auto" },
+                    }),
+                  )}
+                >
+                  {jdx + 1}
+                </span>
+              ))}
+            </span>
           </span>
           <ColumnHeader
             role="v"
@@ -678,26 +908,38 @@ function QkvTable({
                 : "毎回全部作り直す"
             }
           />
+          <span
+            className={css({
+              fontSize: "xs",
+              fontWeight: "bold",
+              color: "text.primary",
+              pb: 1,
+              [WIDE]: { fontSize: "sm" },
+            })}
+          >
+            出力
+          </span>
           <span className={cx(wideOnly, headerNote)}>なぜ？</span>
 
           {model.tokens.map((tok, idx) => {
             const i = idx + 1;
-            const qs = queryState(i, step, phase, useCache);
+            const qs = queryState(i, step, phase, useCache, causal);
+            const hs = outputState(i, step, phase, causal);
             const kv = rowState(i, step, phase, useCache);
             const kvVisible = kv !== "future" && kv !== "pending";
             const isCurrent = i === step;
             const arrived = i <= step;
-            const weight = attention.weights[idx];
-            const reading = phase >= 2 && arrived;
 
             const qClass =
               qs === "current"
                 ? cx(roleCell.q, phase === 0 && qEnter)
                 : qs === "leaving"
                   ? cx(roleCell.q, qLeave)
-                  : qs === "recompute"
-                    ? recomputeCell
-                    : ghostCell;
+                  : qs === "reused"
+                    ? roleCell.q
+                    : qs === "recompute"
+                      ? recomputeCell
+                      : ghostCell;
             const kvClass = (kind: "k" | "v") =>
               kv === "new"
                 ? cx(roleCell[kind], phase === 1 && kvEnter)
@@ -805,6 +1047,7 @@ function QkvTable({
                   className={cx(
                     css({
                       display: "inline-flex",
+                      justifySelf: "start",
                       rounded: "md",
                       p: "2px",
                       transition: "box-shadow",
@@ -825,7 +1068,11 @@ function QkvTable({
                 <span
                   key={`k-${i}-${kv}`}
                   data-kv-state={kv}
-                  className={css({ display: "inline-flex", p: "2px" })}
+                  className={css({
+                    display: "inline-flex",
+                    justifySelf: "start",
+                    p: "2px",
+                  })}
                 >
                   <Cells
                     values={model.keys[idx]}
@@ -834,62 +1081,23 @@ function QkvTable({
                   />
                 </span>
 
-                {/* q_t が上の行を読む: 行 1..t を貫く縦線 + スコア / 重み */}
-                <span
-                  className={cx(
-                    wideOnly,
-                    mono,
-                    css({
-                      alignSelf: "stretch",
-                      // rowGap の分だけはみ出して、縦線を行間でも途切れさせない
-                      my: -0.5,
-                      py: 0.5,
-                      display: "flex",
-                      alignItems: "center",
-                      gap: 1.5,
-                      pl: 2,
-                      borderLeftWidth: 2,
-                      borderLeftColor: "transparent",
-                      transition: "border-color",
-                      transitionDuration: "normal",
-                    }),
-                    reading && css({ borderLeftColor: "kvCache.q" }),
-                  )}
-                >
-                  {reading && i === 1 && (
-                    <span className={css({ color: "kvCache.q" })}>▲</span>
-                  )}
-                  {phase === 2 && arrived && (
-                    <span
-                      className={css({
-                        color: "kvCache.q",
-                        fontWeight: "bold",
-                      })}
-                    >
-                      {fmt(attention.scores[idx])}
-                    </span>
-                  )}
-                  {phase >= 3 && arrived && (
-                    <>
-                      <span
-                        aria-hidden="true"
-                        className={css({
-                          h: 2,
-                          rounded: "full",
-                          bg: "kvCache.v",
-                          transition: "width",
-                          transitionDuration: "slow",
-                        })}
-                        style={{ width: `${Math.max(weight * 3, 0.15)}rem` }}
-                      />
-                      {fmt(weight)}
-                    </>
-                  )}
-                </span>
+                {/* 注意の範囲: 行 i が読む列。上三角の × が因果マスク */}
+                <MaskRow
+                  i={i}
+                  n={n}
+                  step={step}
+                  phase={phase}
+                  causal={causal}
+                  weights={attention.weights}
+                />
 
                 <span
                   key={`v-${i}-${kv}`}
-                  className={css({ display: "inline-flex", p: "2px" })}
+                  className={css({
+                    display: "inline-flex",
+                    justifySelf: "start",
+                    p: "2px",
+                  })}
                 >
                   <Cells
                     values={model.values[idx]}
@@ -898,61 +1106,35 @@ function QkvTable({
                   />
                 </span>
 
+                {/* 出力 h_i: 次の層の入力 */}
+                <span
+                  key={`h-${i}-${hs}`}
+                  data-h-state={hs}
+                  className={cx(
+                    outputChipBase,
+                    outputChip[hs],
+                    (hs === "new" || hs === "changed") &&
+                      css({
+                        animation: "kvCacheQEnter 0.6s ease-out",
+                        ...noMotion,
+                      }),
+                  )}
+                >
+                  <Sym base="h" sub={i} />
+                </span>
+
                 <span className={wideOnly}>
                   <RowNote
                     i={i}
                     step={step}
                     phase={phase}
                     useCache={useCache}
+                    causal={causal}
                   />
                 </span>
               </div>
             );
           })}
-
-          {/* 出力 o_t: 保存済みの V の加重和 */}
-          <span
-            className={css({
-              fontFamily: "mono",
-              fontSize: "2xs",
-              [MID]: { fontSize: "xs" },
-              textAlign: "right",
-              whiteSpace: "nowrap",
-              pt: 1,
-            })}
-          >
-            {"出力 "}
-            <Sym base="o" sub={step} />
-          </span>
-          <span
-            className={css({
-              gridColumn: "2 / 4",
-              [MID]: { gridColumn: "2 / 6" },
-            })}
-          />
-          <span
-            className={css({
-              display: "inline-flex",
-              p: "2px",
-              transition: "opacity",
-              transitionDuration: "normal",
-            })}
-            style={{ opacity: phase >= 4 ? 1 : 0.3 }}
-          >
-            <Cells
-              values={phase >= 4 ? attention.output : Array(DIM).fill(0)}
-              className={phase >= 4 ? cx(roleCell.v, kvEnter) : ghostCell}
-              show={phase >= 4}
-            />
-          </span>
-          <span
-            className={cx(
-              wideOnly,
-              css({ fontSize: "xs", color: "text.secondary" }),
-            )}
-          >
-            {phase >= 4 ? "= Σ aᵢ vᵢ" : ""}
-          </span>
         </div>
       </div>
     </section>
@@ -967,18 +1149,29 @@ export function rowNote(
   step: number,
   phase: number,
   useCache: boolean,
+  causal = true,
 ): string | null {
   if (i > step) return null;
-  if (!useCache) {
-    return i < step ? "作り直しても前回と同じ値" : null;
+  if (i === step) return useCache && phase >= 1 ? "＋ k, v を保存" : null;
+  if (!causal && phase >= 2) {
+    return phase >= 4
+      ? "h が変わる → 次の層の k, v は作り直し"
+      : "新しい行も読む → 重みが変わる";
   }
-  if (i === step) return phase >= 1 ? "＋ k, v を保存" : null;
-  if (phase === 0) {
-    return i === step - 1
-      ? "入力は同じ → k, v 不変 ／ q は役目終了"
-      : "入力は同じ → k, v 不変";
+  if (!useCache) return "作り直しても前回と同じ値";
+  switch (phase) {
+    case 0:
+      return causal && i === step - 1
+        ? "入力は同じ → k, v 不変 ／ q は役目終了"
+        : "入力は同じ → k, v 不変";
+    case 1:
+      return `step ${i} で保存したまま`;
+    case 2:
+    case 3:
+      return "新しい行は × で読まない";
+    default:
+      return "h も前のまま";
   }
-  return `step ${i} で保存したまま`;
 }
 
 function RowNote({
@@ -986,28 +1179,31 @@ function RowNote({
   step,
   phase,
   useCache,
+  causal,
 }: {
   i: number;
   step: number;
   phase: number;
   useCache: boolean;
+  causal: boolean;
 }) {
-  const note = rowNote(i, step, phase, useCache);
+  const note = rowNote(i, step, phase, useCache, causal);
   if (!note) return null;
-  const tone = !useCache
-    ? css({ borderColor: "kvCache.recompute", color: "text.secondary" })
-    : i === step
-      ? css({ borderColor: "kvCache.k", color: "text.primary" })
-      : phase === 0
-        ? css({ borderColor: "accent.primary", color: "text.primary" })
-        : css({ borderColor: "border.default", color: "text.tertiary" });
+  const tone =
+    !useCache || (!causal && i < step && phase >= 2)
+      ? css({ borderColor: "kvCache.recompute", color: "text.secondary" })
+      : i === step
+        ? css({ borderColor: "kvCache.k", color: "text.primary" })
+        : phase === 0
+          ? css({ borderColor: "accent.primary", color: "text.primary" })
+          : css({ borderColor: "border.default", color: "text.tertiary" });
   return (
     <span
-      key={`${note}-${phase === 0}`}
+      key={note}
       className={cx(
         badge,
         tone,
-        (phase <= 1 || !useCache) &&
+        (phase <= 1 || !useCache || !causal) &&
           css({ animation: "fadeIn 0.6s", ...noMotion }),
       )}
     >
@@ -1066,6 +1262,7 @@ export function KvCacheAnimator() {
 
   const [pos, setPos] = useState(0);
   const [useCache, setUseCache] = useState(true);
+  const [causal, setCausal] = useState(true);
   const [playing, setPlaying] = useState(false);
   const [speed, setSpeed] = useState<(typeof SPEEDS)[number]>(1);
 
@@ -1186,6 +1383,34 @@ export function KvCacheAnimator() {
               キャッシュなし
             </button>
           </div>
+          <div
+            role="group"
+            aria-label="注意の向き"
+            className={css({
+              display: "inline-flex",
+              rounded: "md",
+              overflow: "hidden",
+              borderWidth: 1,
+              borderColor: "border.default",
+            })}
+          >
+            <button
+              type="button"
+              className={segment}
+              aria-pressed={causal}
+              onClick={() => setCausal(true)}
+            >
+              因果マスク
+            </button>
+            <button
+              type="button"
+              className={segment}
+              aria-pressed={!causal}
+              onClick={() => setCausal(false)}
+            >
+              双方向
+            </button>
+          </div>
           <label
             className={css({
               display: "inline-flex",
@@ -1270,7 +1495,8 @@ export function KvCacheAnimator() {
             color: "text.primary",
             bg: "bg.surface",
             borderLeftWidth: 4,
-            borderLeftColor: useCache ? "accent.primary" : "kvCache.recompute",
+            borderLeftColor:
+              useCache && causal ? "accent.primary" : "kvCache.recompute",
             px: 3,
             py: 2,
             rounded: "md",
@@ -1278,7 +1504,7 @@ export function KvCacheAnimator() {
             lineHeight: "1.7",
           })}
         >
-          {phaseCaption(step, phase, useCache)}
+          {phaseCaption(step, phase, useCache, causal)}
         </div>
 
         <QkvTable
@@ -1286,6 +1512,7 @@ export function KvCacheAnimator() {
           step={step}
           phase={phase}
           useCache={useCache}
+          causal={causal}
           attention={attention}
         />
 

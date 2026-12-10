@@ -3,6 +3,8 @@ import { describe, expect, it } from "vitest";
 
 import {
   KvCacheAnimator,
+  maskCellState,
+  outputState,
   queryState,
   rowNote,
   rowState,
@@ -30,6 +32,43 @@ describe("kv-cache queryState", () => {
   it("recomputes past queries without the cache", () => {
     expect(queryState(1, 3, 2, false)).toBe("recompute");
   });
+
+  it("keeps past queries under bidirectional attention", () => {
+    expect(queryState(1, 3, 2, true, false)).toBe("reused");
+  });
+});
+
+describe("kv-cache maskCellState", () => {
+  it("draws the causal mask as an upper triangle of crosses", () => {
+    // step 3, phase q·k
+    expect(maskCellState(3, 1, 3, 2, true)).toBe("active");
+    expect(maskCellState(3, 3, 3, 2, true)).toBe("active");
+    expect(maskCellState(1, 1, 3, 2, true)).toBe("read");
+    expect(maskCellState(1, 2, 3, 2, true)).toBe("masked");
+    // the mask is what stops row 1 from reading the new row 3
+    expect(maskCellState(1, 3, 3, 2, true)).toBe("blocked");
+    expect(maskCellState(1, 3, 3, 0, true)).toBe("masked");
+    expect(maskCellState(3, 2, 3, 1, true)).toBe("pending");
+    expect(maskCellState(4, 1, 3, 2, true)).toBe("none");
+    expect(maskCellState(1, 4, 3, 2, true)).toBe("none");
+  });
+
+  it("lets past rows read the new row without the mask", () => {
+    expect(maskCellState(1, 2, 3, 2, false)).toBe("read");
+    expect(maskCellState(1, 3, 3, 0, false)).toBe("pending");
+    expect(maskCellState(1, 3, 3, 2, false)).toBe("leak");
+  });
+});
+
+describe("kv-cache outputState", () => {
+  it("keeps past outputs only under the causal mask", () => {
+    expect(outputState(1, 3, 4, true)).toBe("kept");
+    expect(outputState(1, 3, 4, false)).toBe("changed");
+    expect(outputState(1, 3, 2, false)).toBe("kept");
+    expect(outputState(3, 3, 3, true)).toBe("pending");
+    expect(outputState(3, 3, 4, true)).toBe("new");
+    expect(outputState(4, 3, 4, true)).toBe("future");
+  });
 });
 
 describe("kv-cache rowNote", () => {
@@ -40,13 +79,24 @@ describe("kv-cache rowNote", () => {
     );
     expect(rowNote(3, 3, 0, true)).toBeNull();
     expect(rowNote(3, 3, 1, true)).toBe("＋ k, v を保存");
-    expect(rowNote(1, 3, 2, true)).toBe("step 1 で保存したまま");
+    expect(rowNote(1, 3, 1, true)).toBe("step 1 で保存したまま");
+    expect(rowNote(1, 3, 2, true)).toBe("新しい行は × で読まない");
+    expect(rowNote(1, 3, 4, true)).toBe("h も前のまま");
     expect(rowNote(4, 3, 2, true)).toBeNull();
   });
 
   it("shows that recomputing gives the same values without the cache", () => {
     expect(rowNote(1, 3, 0, false)).toBe("作り直しても前回と同じ値");
     expect(rowNote(3, 3, 0, false)).toBeNull();
+  });
+
+  it("says that the next layer must recompute under bidirectional attention", () => {
+    expect(rowNote(1, 3, 0, true, false)).toBe("入力は同じ → k, v 不変");
+    expect(rowNote(2, 3, 0, true, false)).toBe("入力は同じ → k, v 不変");
+    expect(rowNote(1, 3, 2, true, false)).toBe("新しい行も読む → 重みが変わる");
+    expect(rowNote(1, 3, 4, true, false)).toBe(
+      "h が変わる → 次の層の k, v は作り直し",
+    );
   });
 });
 
@@ -86,6 +136,33 @@ describe("kv-cache KvCacheAnimator", () => {
     fireEvent.click(screen.getByRole("button", { name: "キャッシュなし" }));
     expect(rowStates("data-q-state")[0]).toBe("recompute");
     expect(rowStates("data-kv-state")[0]).toBe("recompute");
+  });
+
+  it("shows the causal mask and what changes without it", () => {
+    render(<KvCacheAnimator />);
+    fireEvent.click(screen.getByRole("button", { name: /brown/ }));
+    const next = screen.getByRole("button", { name: "1 フェーズ進む" });
+    for (let i = 0; i < 4; i++) fireEvent.click(next); // step 3, 加重和
+    const row1 = () =>
+      Array.from(
+        document.querySelectorAll("[data-mask-row='1'] [data-mask]"),
+      ).map((el) => el.getAttribute("data-mask"));
+    expect(row1().slice(0, 4)).toEqual(["read", "masked", "blocked", "none"]);
+    expect(rowStates("data-h-state").slice(0, 3)).toEqual([
+      "kept",
+      "kept",
+      "new",
+    ]);
+
+    fireEvent.click(screen.getByRole("button", { name: "双方向" }));
+    expect(row1().slice(0, 4)).toEqual(["read", "read", "leak", "none"]);
+    expect(rowStates("data-h-state").slice(0, 3)).toEqual([
+      "changed",
+      "changed",
+      "new",
+    ]);
+    // the layer's own k, v are still cached
+    expect(rowStates("data-kv-state")[0]).toBe("cached");
   });
 
   it("jumps to a token when it is clicked", () => {
