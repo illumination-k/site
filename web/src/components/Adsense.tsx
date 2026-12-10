@@ -22,7 +22,24 @@ export default function Adsense({ className }: AdsenseProps) {
     <div className={cx(css({ minWidth: "10/12" }), className)}>
       <ins
         className={cx(
-          css({ display: "block", textAlign: "center" }),
+          css({
+            display: "block",
+            textAlign: "center",
+            // Off the canonical host BaseLayout skips the AdSense loader and
+            // marks <html>; show the slot as an empty frame instead.
+            "[data-ad-placeholder] &": {
+              minHeight: "100px",
+              border: "1px dashed",
+              borderColor: "border.default",
+              borderRadius: "md",
+              color: "text.tertiary",
+              fontSize: "sm",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              _before: { content: '"Ad"' },
+            },
+          }),
           "adsbygoogle",
         )}
         data-ad-client="ca-pub-3483824909024831"

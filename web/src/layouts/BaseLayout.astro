@@ -22,7 +22,7 @@ const GA_TRACKING_ID = "G-5X44HTLX5D";
 const ADSENSE_PUBLISHER_ID = "ca-pub-3483824909024831";
 const isProd = import.meta.env.PROD;
 // `site` in astro.config.mjs is the canonical production origin.
-const GA_HOSTNAME = new URL(Astro.site ?? "https://illumination-k.dev")
+const CANONICAL_HOSTNAME = new URL(Astro.site ?? "https://illumination-k.dev")
   .hostname;
 ---
 
@@ -63,19 +63,35 @@ const GA_HOSTNAME = new URL(Astro.site ?? "https://illumination-k.dev")
     <slot name="head" />
     {isProd && (
       <>
+        <!--
+          Preview deployments (`<branch>.site.pages.dev`) are production builds
+          too, so `isProd` alone cannot tell them apart. Only load GA and
+          AdSense on the canonical host; elsewhere ad slots render as empty
+          placeholders (see Adsense.tsx) so the layout can still be checked.
+        -->
         <script
           is:inline
-          async
-          crossorigin="anonymous"
-          src={`https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${ADSENSE_PUBLISHER_ID}`}
-        />
-        <!--
-          Preview deployments (`<branch>.site.pages.dev`) are production
-          builds too, so `isProd` alone cannot tell them apart. Only load GA
-          on the canonical host to keep previews out of the analytics data.
-        -->
-        <script is:inline define:vars={{ GA_TRACKING_ID, GA_HOSTNAME }}>
-          if (location.hostname === GA_HOSTNAME) {
+          define:vars={{
+            GA_TRACKING_ID,
+            ADSENSE_PUBLISHER_ID,
+            CANONICAL_HOSTNAME,
+          }}
+        >
+          if (location.hostname === CANONICAL_HOSTNAME) {
+            const load = (src, attrs) => {
+              const s = document.createElement("script");
+              s.async = true;
+              s.src = src;
+              Object.assign(s, attrs);
+              document.head.appendChild(s);
+            };
+
+            load(
+              "https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=" +
+                ADSENSE_PUBLISHER_ID,
+              { crossOrigin: "anonymous" },
+            );
+
             window.dataLayer = window.dataLayer || [];
             window.gtag = function () {
               // gtag.js expects the Arguments object itself, not an array.
@@ -84,11 +100,11 @@ const GA_HOSTNAME = new URL(Astro.site ?? "https://illumination-k.dev")
             };
             window.gtag("js", new Date());
             window.gtag("config", GA_TRACKING_ID);
-            const s = document.createElement("script");
-            s.async = true;
-            s.src =
-              "https://www.googletagmanager.com/gtag/js?id=" + GA_TRACKING_ID;
-            document.head.appendChild(s);
+            load(
+              "https://www.googletagmanager.com/gtag/js?id=" + GA_TRACKING_ID,
+            );
+          } else {
+            document.documentElement.setAttribute("data-ad-placeholder", "");
           }
         </script>
       </>
