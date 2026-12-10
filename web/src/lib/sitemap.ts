@@ -1,5 +1,4 @@
 import pager from "@/features/articles/utils/pager";
-import { GALLERY_ENTRIES } from "@/features/gallery/entries";
 import { blogService } from "@/features/techblog/constant";
 import { langToLocale, localeToLang, locales } from "@/lib/i18n";
 import { SITE_URL } from "@/lib/site";
@@ -18,7 +17,6 @@ const STATIC_PATHS = [
   "privacy-policy",
   "profile",
   "oss",
-  "gallery",
 ] as const;
 
 /** Article prefixes that ship a `/tag/network` page. */
@@ -131,21 +129,12 @@ export default async function sitemap(): Promise<Sitemap> {
     })),
   );
 
-  // Gallery entries are written in one language and the other locales'
-  // copies canonicalise to it (see views/gallery/metadata.ts), so only the
-  // content locale is advertised.
-  const galleryPages: Sitemap = GALLERY_ENTRIES.map((entry) => ({
-    url: `${BASE_URL}/${entry.contentLocale}/gallery/${entry.slug}`,
-    lastModified: entry.updatedAt,
-  }));
-
   // The bare origin is not listed: it only redirects to the default locale and
   // canonicalises to `/${defaultLocale}`, which `localeHomepages` already has.
   return [
     ...localeHomepages,
     ...staticPages,
     ...tagNetworkPages,
-    ...galleryPages,
     ...techblogPosts,
     ...techblogPagination,
     ...techblogTags,

@@ -1,4 +1,4 @@
-import { useId, useState } from "react";
+import { useState } from "react";
 
 import { css, cx } from "@/styled-system/css";
 
@@ -110,7 +110,7 @@ function MemoryBar({
             }),
             tone === "current"
               ? css({ bg: "accent.primary" })
-              : css({ bg: "gallery.recompute" }),
+              : css({ bg: "kvCache.recompute" }),
             overflow &&
               css({
                 backgroundImage:
@@ -125,7 +125,6 @@ function MemoryBar({
 }
 
 export function KvMemoryCalculator() {
-  const id = useId();
   const [presetId, setPresetId] = useState<string>(MODEL_PRESETS[1].id);
   const [seqLen, setSeqLen] = useState<number>(8192);
   const [batch, setBatch] = useState<number>(1);
@@ -168,10 +167,9 @@ export function KvMemoryCalculator() {
           gridTemplateColumns: { base: "1fr 1fr", md: "repeat(4, 1fr)" },
         })}
       >
-        <label className={field} htmlFor={`${id}-model`}>
+        <label className={field}>
           モデル
           <select
-            id={`${id}-model`}
             className={select}
             value={presetId}
             onChange={(e) => setPresetId(e.target.value)}
@@ -183,10 +181,9 @@ export function KvMemoryCalculator() {
             ))}
           </select>
         </label>
-        <label className={field} htmlFor={`${id}-seq`}>
+        <label className={field}>
           系列長 T
           <select
-            id={`${id}-seq`}
             className={select}
             value={seqLen}
             onChange={(e) => setSeqLen(Number(e.target.value))}
@@ -198,10 +195,9 @@ export function KvMemoryCalculator() {
             ))}
           </select>
         </label>
-        <label className={field} htmlFor={`${id}-batch`}>
+        <label className={field}>
           バッチ B
           <select
-            id={`${id}-batch`}
             className={select}
             value={batch}
             onChange={(e) => setBatch(Number(e.target.value))}
@@ -213,10 +209,9 @@ export function KvMemoryCalculator() {
             ))}
           </select>
         </label>
-        <label className={field} htmlFor={`${id}-dtype`}>
+        <label className={field}>
           精度 b
           <select
-            id={`${id}-dtype`}
             className={select}
             value={dtypeId}
             onChange={(e) => setDtypeId(e.target.value)}
@@ -230,7 +225,7 @@ export function KvMemoryCalculator() {
         </label>
       </div>
 
-      <p
+      <div
         className={css({
           fontFamily: "mono",
           fontSize: "xs",
@@ -241,7 +236,7 @@ export function KvMemoryCalculator() {
       >
         2 × L={preset.layers} × H_kv={preset.kvHeads} × d_h={preset.headDim} ×
         T={seqLen} × B={batch} × b={dtype.bytes}
-      </p>
+      </div>
 
       <dl
         className={css({
@@ -284,11 +279,11 @@ export function KvMemoryCalculator() {
       </dl>
 
       <div className={css({ display: "grid", gap: 3 })}>
-        <p className={css({ fontSize: "xs", color: "text.tertiary" })}>
+        <div className={css({ fontSize: "xs", color: "text.tertiary" })}>
           {
             "80 GB（H100 80GB の HBM）に対する大きさ。重みや活性化のメモリは含まない。"
           }
-        </p>
+        </div>
         <MemoryBar
           label={`${preset.label}（H_kv = ${preset.kvHeads}）`}
           bytes={total}

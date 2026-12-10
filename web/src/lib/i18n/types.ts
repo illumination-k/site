@@ -12,12 +12,9 @@ export interface Dictionary {
     profileSub: string;
     oss: string;
     ossSub: string;
-    gallery: string;
-    gallerySub: string;
   };
   nav: {
     techBlog: string;
-    gallery: string;
   };
   footer: {
     privacyPolicy: string;
@@ -78,13 +75,5 @@ export interface Dictionary {
     description: string;
     homepage: string;
     moreOnGithub: string;
-  };
-  gallery: {
-    title: string;
-    subtitle: string;
-    description: string;
-    /** Notice shown on a gallery page whose body is written in another language. */
-    contentLanguageNotice: string;
-    backToGallery: string;
   };
 }

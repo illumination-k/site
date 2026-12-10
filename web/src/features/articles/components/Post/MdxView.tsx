@@ -11,6 +11,8 @@ import { CmpTreeIsland } from "./CmpTreeIsland";
 import { CodeBlock } from "./CodeBlock";
 import { IdealSandboxDiagramIsland } from "./IdealSandboxDiagramIsland";
 import { ImageZoom } from "./ImageZoom";
+import { KvCacheAnimatorIsland } from "./KvCacheAnimatorIsland";
+import { KvMemoryCalculatorIsland } from "./KvMemoryCalculatorIsland";
 import { SetCoverPlaygroundIsland } from "./SetCoverPlaygroundIsland";
 import { Me, P5, P7, S5, S7, Seq, T7 } from "../Seq/Seq";
 
@@ -353,6 +355,8 @@ export default function MdView({ compiledMarkdown }: MdViewProps) {
           Me,
           CmpTree: CmpTreeIsland,
           IdealSandboxDiagram: IdealSandboxDiagramIsland,
+          KvCacheAnimator: KvCacheAnimatorIsland,
+          KvMemoryCalculator: KvMemoryCalculatorIsland,
           SetCoverPlayground: SetCoverPlaygroundIsland,
           img: ImageZoom,
           pre: CodeBlock,

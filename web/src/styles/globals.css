@@ -27,6 +27,12 @@
     color: #e2e8f0;
   }
 
+  /* Wide display math scrolls inside its own box instead of the page. */
+  .katex-display {
+    overflow-x: auto;
+    overflow-y: hidden;
+  }
+
   /* Scrollbar - dark mode */
   [data-color-mode="dark"] ::-webkit-scrollbar {
     width: 8px;

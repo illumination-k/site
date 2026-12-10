@@ -9,12 +9,9 @@ const en: Dictionary = {
     profileSub: "Career & publications",
     oss: "OSS",
     ossSub: "Open-source projects",
-    gallery: "Algorithm Gallery",
-    gallerySub: "Algorithms, animated",
   },
   nav: {
     techBlog: "TechBlog",
-    gallery: "Gallery",
   },
   footer: {
     privacyPolicy: "privacy policy",
@@ -142,14 +139,6 @@ const en: Dictionary = {
     description: "Open source projects developed by illumination-k",
     homepage: "Docs",
     moreOnGithub: "See all repositories on GitHub",
-  },
-  gallery: {
-    title: "Algorithm Gallery",
-    subtitle: "Algorithms explained with animations and diagrams",
-    description:
-      "Algorithm gallery of illumination-k.dev: algorithms and data structures explained with interactive animations and math.",
-    contentLanguageNotice: "The body of this page is written in Japanese.",
-    backToGallery: "Back to the gallery",
   },
 };
 

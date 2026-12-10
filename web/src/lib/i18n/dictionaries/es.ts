@@ -9,12 +9,9 @@ const es: Dictionary = {
     profileSub: "Trayectoria y publicaciones",
     oss: "OSS",
     ossSub: "Proyectos de código abierto",
-    gallery: "Algorithm Gallery",
-    gallerySub: "Algoritmos animados",
   },
   nav: {
     techBlog: "TechBlog",
-    gallery: "Gallery",
   },
   footer: {
     privacyPolicy: "política de privacidad",
@@ -144,15 +141,6 @@ const es: Dictionary = {
     description: "Proyectos de código abierto desarrollados por illumination-k",
     homepage: "Documentación",
     moreOnGithub: "Ver todos los repositorios en GitHub",
-  },
-  gallery: {
-    title: "Algorithm Gallery",
-    subtitle: "Algoritmos explicados con animaciones y diagramas",
-    description:
-      "Galería de algoritmos de illumination-k.dev: algoritmos y estructuras de datos explicados con animaciones interactivas y matemáticas.",
-    contentLanguageNotice:
-      "El contenido de esta página está escrito en japonés.",
-    backToGallery: "Volver a la galería",
   },
 };
 

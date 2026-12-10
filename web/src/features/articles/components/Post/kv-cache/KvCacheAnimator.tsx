@@ -97,13 +97,25 @@ function Sym({ base, sub }: { base: string; sub?: ReactNode }) {
 
 // ---------------------------------------------------------------- styles
 
+// 記事の本文カラムに埋め込むので、レイアウトは画面幅ではなく
+// アニメーション自身の幅（コンテナクエリ）で切り替える。
+//   ~34rem: Q / K / V の色ブロックだけ
+//   34rem~: 入力 → 矢印、スコア列、「なぜ？」列を足す
+//   58rem~: セルに数値を出す
+const MID = "@container (min-width: 34rem)";
+const WIDE = "@container (min-width: 58rem)";
+const BELOW_MID = "@container (width < 34rem)";
+const BELOW_WIDE = "@container (width < 58rem)";
+
 const panel = css({
   bg: "bg.surface",
   borderWidth: 1,
   borderColor: "border.default",
   rounded: "xl",
-  py: { base: 2, md: 4 },
-  px: { base: 1.5, sm: 3, md: 4 },
+  py: 2,
+  px: 1.5,
+  [MID]: { px: 3 },
+  [WIDE]: { py: 4, px: 4 },
   minW: 0,
 });
 
@@ -155,9 +167,11 @@ const segment = css({
 });
 
 const cellBase = css({
-  // 狭い画面では数値を省いた色ブロックにして、Q / K / V を一画面に収める。
-  w: { base: "1.05rem", sm: "2.2rem", md: "2.4rem" },
-  h: { base: 5, sm: 7 },
+  // 幅が足りないときは数値を省いた色ブロックにして、Q / K / V を一度に見せる。
+  w: "1.05rem",
+  h: 5,
+  [MID]: { w: "1.1rem", h: 6 },
+  [WIDE]: { w: "2.2rem", h: 7 },
   display: "inline-flex",
   alignItems: "center",
   justifyContent: "center",
@@ -172,16 +186,16 @@ const cellBase = css({
 });
 
 const roleCell = {
-  q: css({ borderColor: "gallery.q", bg: "gallery.q/12" }),
-  k: css({ borderColor: "gallery.k", bg: "gallery.k/12" }),
-  v: css({ borderColor: "gallery.v", bg: "gallery.v/12" }),
+  q: css({ borderColor: "kvCache.q", bg: "kvCache.q/12" }),
+  k: css({ borderColor: "kvCache.k", bg: "kvCache.k/12" }),
+  v: css({ borderColor: "kvCache.v", bg: "kvCache.v/12" }),
   x: css({ borderColor: "text.tertiary", bg: "bg.elevated" }),
 };
 
 const roleSwatch = {
-  q: css({ bg: "gallery.q" }),
-  k: css({ bg: "gallery.k" }),
-  v: css({ bg: "gallery.v" }),
+  q: css({ bg: "kvCache.q" }),
+  k: css({ bg: "kvCache.k" }),
+  v: css({ bg: "kvCache.v" }),
 };
 
 const ghostCell = css({
@@ -192,44 +206,45 @@ const ghostCell = css({
 });
 
 const recomputeCell = css({
-  borderColor: "gallery.recompute",
-  bg: "gallery.recompute/15",
+  borderColor: "kvCache.recompute",
+  bg: "kvCache.recompute/15",
 });
 
 const noMotion = { _motionReduce: { animation: "none" } } as const;
 
 /** 新しい q が現れる。 */
 const qEnter = css({
-  animation: "galleryQEnter 0.6s ease-out",
+  animation: "kvCacheQEnter 0.6s ease-out",
   borderWidth: 2,
   ...noMotion,
 });
 
 /** 直前の q が消えていく。 */
 const qLeave = css({
-  animation: "galleryQLeave 1s ease-in forwards",
+  animation: "kvCacheQLeave 1s ease-in forwards",
   textDecoration: "line-through",
   ...noMotion,
 });
 
 /** k, v がキャッシュに滑り込む。 */
 const kvEnter = css({
-  animation: "galleryKvEnter 0.7s cubic-bezier(0.2, 0.8, 0.2, 1)",
+  animation: "kvCacheKvEnter 0.7s cubic-bezier(0.2, 0.8, 0.2, 1)",
   borderWidth: 2,
   ...noMotion,
 });
 
-/** 狭い画面では省く列（スコア・重み・状態）。 */
-const wideOnly = css({ hideBelow: "sm" });
+/** 幅が狭いときは省く列（矢印・スコア・重み・状態）。 */
+const wideOnly = css({ [BELOW_MID]: { display: "none" } });
 
 const badge = css({
   display: "inline-flex",
   alignItems: "center",
   px: 1.5,
   py: 0.5,
-  rounded: "full",
   fontSize: "2xs",
-  whiteSpace: "nowrap",
+  lineHeight: "1.3",
+  rounded: "md",
+  [WIDE]: { whiteSpace: "nowrap", rounded: "full" },
   borderWidth: 1,
 });
 
@@ -248,7 +263,7 @@ function Cells({
     <span className={css({ display: "inline-flex", gap: 1 })}>
       {values.map((v, j) => (
         <span key={j} className={cx(cellBase, className)}>
-          <span className={css({ hideBelow: "sm" })}>
+          <span className={css({ [BELOW_WIDE]: { display: "none" } })}>
             {show ? fmt(v, 1) : ""}
           </span>
         </span>
@@ -267,7 +282,8 @@ function TokenStrip({
   onSelect: (step: number) => void;
 }) {
   return (
-    <ol
+    <div
+      role="list"
       aria-label="トークン列"
       className={css({
         display: "flex",
@@ -282,7 +298,7 @@ function TokenStrip({
         const i = idx + 1;
         const state = i < step ? "done" : i === step ? "current" : "future";
         return (
-          <li key={tok + i}>
+          <div role="listitem" key={tok + i}>
             <button
               type="button"
               onClick={() => onSelect(i)}
@@ -335,16 +351,17 @@ function TokenStrip({
                 {i}
               </span>
             </button>
-          </li>
+          </div>
         );
       })}
-    </ol>
+    </div>
   );
 }
 
 function PhaseIndicator({ phase }: { phase: number }) {
   return (
-    <ol
+    <div
+      role="list"
       aria-label="ステップ内のフェーズ"
       className={css({
         display: "flex",
@@ -357,7 +374,8 @@ function PhaseIndicator({ phase }: { phase: number }) {
       })}
     >
       {PHASES.map((p, idx) => (
-        <li
+        <div
+          role="listitem"
           key={p.id}
           aria-current={idx === phase ? "step" : undefined}
           className={cx(
@@ -388,9 +406,9 @@ function PhaseIndicator({ phase }: { phase: number }) {
           )}
         >
           {idx + 1}. {p.label}
-        </li>
+        </div>
       ))}
-    </ol>
+    </div>
   );
 }
 
@@ -513,8 +531,9 @@ function ColumnHeader({
         className={css({
           display: "inline-flex",
           alignItems: "center",
-          gap: { base: 1, sm: 1.5 },
-          fontSize: { base: "xs", sm: "sm" },
+          gap: 1,
+          fontSize: "xs",
+          [MID]: { gap: 1.5, fontSize: "sm" },
           fontWeight: "bold",
           color: "text.primary",
           whiteSpace: "nowrap",
@@ -533,8 +552,8 @@ function ColumnHeader({
         className={css({
           fontSize: "2xs",
           color: "text.secondary",
-          whiteSpace: { base: "normal", sm: "nowrap" },
-          maxW: { base: "5.5rem", sm: "none" },
+          maxW: "5.5rem",
+          [WIDE]: { whiteSpace: "nowrap", maxW: "none" },
           lineHeight: "1.3",
         })}
       >
@@ -585,7 +604,7 @@ function QkvTable({
       aria-label="Q, K, V の表"
       data-testid="qkv-table"
     >
-      <p
+      <div
         className={css({
           fontSize: "xs",
           color: "text.secondary",
@@ -598,18 +617,25 @@ function QkvTable({
         {
           " だけから作られる。新しい行は上の行を読むが、上の行が下の行を読むことはない。"
         }
-      </p>
+      </div>
       <div className={css({ overflowX: "auto", pb: 1 })}>
         <div
           className={css({
             display: "grid",
-            gridTemplateColumns: {
-              base: "auto auto auto auto",
-              sm: "auto auto auto auto minmax(5.5rem, auto) auto minmax(11rem, auto)",
-            },
+            gridTemplateColumns: "auto auto auto auto",
             alignItems: "center",
-            columnGap: { base: 1, md: 2.5 },
-            rowGap: { base: 0.5, sm: 1 },
+            columnGap: 1,
+            rowGap: 0.5,
+            [MID]: {
+              gridTemplateColumns:
+                "auto auto auto auto minmax(4rem, auto) auto minmax(6rem, 1fr)",
+              rowGap: 1,
+            },
+            [WIDE]: {
+              gridTemplateColumns:
+                "auto auto auto auto minmax(5.5rem, auto) auto minmax(11rem, auto)",
+              columnGap: 2.5,
+            },
             minW: "max-content",
           })}
         >
@@ -701,7 +727,8 @@ function QkvTable({
                       justifyContent: "flex-end",
                       gap: 1,
                       fontFamily: "mono",
-                      fontSize: { base: "2xs", sm: "xs" },
+                      fontSize: "2xs",
+                      [MID]: { fontSize: "xs" },
                       whiteSpace: "nowrap",
                       px: 1.5,
                       py: 0.5,
@@ -728,11 +755,14 @@ function QkvTable({
                           }),
                     isCurrent &&
                       phase === 0 &&
-                      css({ animation: "galleryKvEnter 0.6s", ...noMotion }),
+                      css({ animation: "kvCacheKvEnter 0.6s", ...noMotion }),
                   )}
                 >
                   <span
-                    className={css({ color: "text.tertiary", hideBelow: "sm" })}
+                    className={css({
+                      color: "text.tertiary",
+                      [BELOW_MID]: { display: "none" },
+                    })}
                   >
                     x<sub>{i}</sub>
                   </span>
@@ -759,13 +789,13 @@ function QkvTable({
                               fontWeight: "bold",
                             })
                           : css({
-                              color: "gallery.recompute",
+                              color: "kvCache.recompute",
                               fontWeight: "bold",
                             })
                         : css({ color: "text.tertiary", opacity: 0.5 }),
                   )}
                 >
-                  ──▶
+                  ─▶
                 </span>
 
                 {/* Q: key に step を含めて、入れ替わるたびにアニメーションし直す */}
@@ -782,7 +812,7 @@ function QkvTable({
                     }),
                     qs === "current" &&
                       phase === 2 &&
-                      css({ boxShadow: "0 0 0 2px var(--colors-gallery-q)" }),
+                      css({ boxShadow: "0 0 0 2px var(--colors-kv-cache-q)" }),
                   )}
                 >
                   <Cells
@@ -823,16 +853,16 @@ function QkvTable({
                       transition: "border-color",
                       transitionDuration: "normal",
                     }),
-                    reading && css({ borderLeftColor: "gallery.q" }),
+                    reading && css({ borderLeftColor: "kvCache.q" }),
                   )}
                 >
                   {reading && i === 1 && (
-                    <span className={css({ color: "gallery.q" })}>▲</span>
+                    <span className={css({ color: "kvCache.q" })}>▲</span>
                   )}
                   {phase === 2 && arrived && (
                     <span
                       className={css({
-                        color: "gallery.q",
+                        color: "kvCache.q",
                         fontWeight: "bold",
                       })}
                     >
@@ -846,7 +876,7 @@ function QkvTable({
                         className={css({
                           h: 2,
                           rounded: "full",
-                          bg: "gallery.v",
+                          bg: "kvCache.v",
                           transition: "width",
                           transitionDuration: "slow",
                         })}
@@ -884,7 +914,8 @@ function QkvTable({
           <span
             className={css({
               fontFamily: "mono",
-              fontSize: { base: "2xs", sm: "xs" },
+              fontSize: "2xs",
+              [MID]: { fontSize: "xs" },
               textAlign: "right",
               whiteSpace: "nowrap",
               pt: 1,
@@ -894,7 +925,10 @@ function QkvTable({
             <Sym base="o" sub={step} />
           </span>
           <span
-            className={css({ gridColumn: { base: "2 / 4", sm: "2 / 6" } })}
+            className={css({
+              gridColumn: "2 / 4",
+              [MID]: { gridColumn: "2 / 6" },
+            })}
           />
           <span
             className={css({
@@ -961,9 +995,9 @@ function RowNote({
   const note = rowNote(i, step, phase, useCache);
   if (!note) return null;
   const tone = !useCache
-    ? css({ borderColor: "gallery.recompute", color: "text.secondary" })
+    ? css({ borderColor: "kvCache.recompute", color: "text.secondary" })
     : i === step
-      ? css({ borderColor: "gallery.k", color: "text.primary" })
+      ? css({ borderColor: "kvCache.k", color: "text.primary" })
       : phase === 0
         ? css({ borderColor: "accent.primary", color: "text.primary" })
         : css({ borderColor: "border.default", color: "text.tertiary" });
@@ -989,13 +1023,14 @@ function CostSummary({ step, useCache }: { step: number; useCache: boolean }) {
     color: "text.primary",
   });
   return (
-    <p
+    <div
       className={css({
         fontSize: "xs",
         color: "text.secondary",
         display: "flex",
         flexWrap: "wrap",
-        gap: { base: 1, md: 4 },
+        gap: 1,
+        [WIDE]: { gap: 4 },
       })}
     >
       <span>
@@ -1018,7 +1053,7 @@ function CostSummary({ step, useCache }: { step: number; useCache: boolean }) {
           {`${cumulativeKvProjections(step, false)} 組`}
         </span>
       </span>
-    </p>
+    </div>
   );
 }
 
@@ -1063,194 +1098,199 @@ export function KvCacheAnimator() {
   };
 
   return (
-    <div
-      className={css({
-        display: "grid",
-        gap: 3,
-        p: { base: 2, md: 4 },
-        rounded: "2xl",
-        bg: "bg.page",
-        borderWidth: 1,
-        borderColor: "border.default",
-      })}
-    >
-      {/* controls */}
+    // 下のレイアウトはこの要素の幅で切り替わる（MID / WIDE）
+    <div className={css({ containerType: "inline-size" })}>
       <div
         className={css({
-          display: "flex",
-          flexWrap: "wrap",
-          gap: 2,
-          alignItems: "center",
+          display: "grid",
+          gap: 3,
+          p: 2,
+          [MID]: { p: 3 },
+          [WIDE]: { p: 4 },
+          rounded: "2xl",
+          bg: "bg.page",
+          borderWidth: 1,
+          borderColor: "border.default",
         })}
       >
-        <button
-          type="button"
-          className={cx(button, primaryButton)}
-          onClick={togglePlay}
-          aria-pressed={isPlaying}
-        >
-          {isPlaying ? "⏸ 一時停止" : "▶ 再生"}
-        </button>
-        <button
-          type="button"
-          className={button}
-          onClick={backward}
-          disabled={pos === 0}
-          aria-label="1 フェーズ戻る"
-        >
-          ◀
-        </button>
-        <button
-          type="button"
-          className={button}
-          onClick={forward}
-          disabled={pos === lastPos}
-          aria-label="1 フェーズ進む"
-        >
-          ▶|
-        </button>
-        <button
-          type="button"
-          className={button}
-          onClick={() => {
-            setPlaying(false);
-            setPos(0);
-          }}
-        >
-          ⟲ リセット
-        </button>
+        {/* controls */}
         <div
-          role="group"
-          aria-label="モード"
           className={css({
-            display: "inline-flex",
-            rounded: "md",
-            overflow: "hidden",
-            borderWidth: 1,
-            borderColor: "border.default",
-          })}
-        >
-          <button
-            type="button"
-            className={segment}
-            aria-pressed={useCache}
-            onClick={() => setUseCache(true)}
-          >
-            KV キャッシュあり
-          </button>
-          <button
-            type="button"
-            className={segment}
-            aria-pressed={!useCache}
-            onClick={() => setUseCache(false)}
-          >
-            キャッシュなし
-          </button>
-        </div>
-        <label
-          className={css({
-            display: "inline-flex",
+            display: "flex",
+            flexWrap: "wrap",
+            gap: 2,
             alignItems: "center",
-            gap: 1,
-            fontSize: "sm",
-            color: "text.secondary",
           })}
         >
-          速度
-          <select
-            value={speed}
-            onChange={(e) =>
-              setSpeed(Number(e.target.value) as (typeof SPEEDS)[number])
-            }
+          <button
+            type="button"
+            className={cx(button, primaryButton)}
+            onClick={togglePlay}
+            aria-pressed={isPlaying}
+          >
+            {isPlaying ? "⏸ 一時停止" : "▶ 再生"}
+          </button>
+          <button
+            type="button"
+            className={button}
+            onClick={backward}
+            disabled={pos === 0}
+            aria-label="1 フェーズ戻る"
+          >
+            ◀
+          </button>
+          <button
+            type="button"
+            className={button}
+            onClick={forward}
+            disabled={pos === lastPos}
+            aria-label="1 フェーズ進む"
+          >
+            ▶|
+          </button>
+          <button
+            type="button"
+            className={button}
+            onClick={() => {
+              setPlaying(false);
+              setPos(0);
+            }}
+          >
+            ⟲ リセット
+          </button>
+          <div
+            role="group"
+            aria-label="モード"
             className={css({
+              display: "inline-flex",
+              rounded: "md",
+              overflow: "hidden",
               borderWidth: 1,
               borderColor: "border.default",
-              rounded: "md",
-              bg: "bg.input",
-              color: "text.primary",
-              px: 1,
-              py: 1,
             })}
           >
-            {SPEEDS.map((s) => (
-              <option key={s} value={s}>
-                {s}x
-              </option>
-            ))}
-          </select>
-        </label>
-      </div>
+            <button
+              type="button"
+              className={segment}
+              aria-pressed={useCache}
+              onClick={() => setUseCache(true)}
+            >
+              KV キャッシュあり
+            </button>
+            <button
+              type="button"
+              className={segment}
+              aria-pressed={!useCache}
+              onClick={() => setUseCache(false)}
+            >
+              キャッシュなし
+            </button>
+          </div>
+          <label
+            className={css({
+              display: "inline-flex",
+              alignItems: "center",
+              gap: 1,
+              fontSize: "sm",
+              color: "text.secondary",
+            })}
+          >
+            速度
+            <select
+              value={speed}
+              onChange={(e) =>
+                setSpeed(Number(e.target.value) as (typeof SPEEDS)[number])
+              }
+              className={css({
+                borderWidth: 1,
+                borderColor: "border.default",
+                rounded: "md",
+                bg: "bg.input",
+                color: "text.primary",
+                px: 1,
+                py: 1,
+              })}
+            >
+              {SPEEDS.map((s) => (
+                <option key={s} value={s}>
+                  {s}x
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
 
-      <input
-        type="range"
-        min={0}
-        max={lastPos}
-        value={pos}
-        onChange={(e) => {
-          setPlaying(false);
-          setPos(Number(e.target.value));
-        }}
-        aria-label="再生位置"
-        aria-valuetext={`ステップ ${step}、フェーズ ${phase + 1}（${PHASES[phase].label}）`}
-        className={css({ w: "full", accentColor: "accent.primary" })}
-      />
+        <input
+          type="range"
+          min={0}
+          max={lastPos}
+          value={pos}
+          onChange={(e) => {
+            setPlaying(false);
+            setPos(Number(e.target.value));
+          }}
+          aria-label="再生位置"
+          aria-valuetext={`ステップ ${step}、フェーズ ${phase + 1}（${PHASES[phase].label}）`}
+          className={css({ w: "full", accentColor: "accent.primary" })}
+        />
 
-      <TokenStrip
-        tokens={model.tokens}
-        step={step}
-        onSelect={(s) => {
-          setPlaying(false);
-          setPos((s - 1) * PHASE_COUNT);
-        }}
-      />
+        <TokenStrip
+          tokens={model.tokens}
+          step={step}
+          onSelect={(s) => {
+            setPlaying(false);
+            setPos((s - 1) * PHASE_COUNT);
+          }}
+        />
 
-      <div
-        className={css({
-          display: "flex",
-          flexWrap: "wrap",
-          gap: 2,
-          alignItems: "center",
-        })}
-      >
-        <span
+        <div
           className={css({
-            fontSize: "sm",
-            fontWeight: "bold",
-            color: "text.primary",
+            display: "flex",
+            flexWrap: "wrap",
+            gap: 2,
+            alignItems: "center",
           })}
         >
-          ステップ {step} / {n}
-        </span>
-        <PhaseIndicator phase={phase} />
+          <span
+            className={css({
+              fontSize: "sm",
+              fontWeight: "bold",
+              color: "text.primary",
+            })}
+          >
+            ステップ {step} / {n}
+          </span>
+          <PhaseIndicator phase={phase} />
+        </div>
+
+        <div
+          aria-live="polite"
+          className={css({
+            fontSize: "sm",
+            color: "text.primary",
+            bg: "bg.surface",
+            borderLeftWidth: 4,
+            borderLeftColor: useCache ? "accent.primary" : "kvCache.recompute",
+            px: 3,
+            py: 2,
+            rounded: "md",
+            minH: "4.5rem",
+            lineHeight: "1.7",
+          })}
+        >
+          {phaseCaption(step, phase, useCache)}
+        </div>
+
+        <QkvTable
+          model={model}
+          step={step}
+          phase={phase}
+          useCache={useCache}
+          attention={attention}
+        />
+
+        <CostSummary step={step} useCache={useCache} />
       </div>
-
-      <p
-        aria-live="polite"
-        className={css({
-          fontSize: "sm",
-          color: "text.primary",
-          bg: "bg.surface",
-          borderLeftWidth: 4,
-          borderLeftColor: useCache ? "accent.primary" : "gallery.recompute",
-          px: 3,
-          py: 2,
-          rounded: "md",
-          minH: "4.5rem",
-          lineHeight: "1.7",
-        })}
-      >
-        {phaseCaption(step, phase, useCache)}
-      </p>
-
-      <QkvTable
-        model={model}
-        step={step}
-        phase={phase}
-        useCache={useCache}
-        attention={attention}
-      />
-
-      <CostSummary step={step} useCache={useCache} />
     </div>
   );
 }

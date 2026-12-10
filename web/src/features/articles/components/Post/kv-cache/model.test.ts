@@ -17,7 +17,7 @@ import {
   softmax,
 } from "./model";
 
-describe("gallery/kv-cache model", () => {
+describe("kv-cache model", () => {
   const model = buildToyModel();
 
   it("is deterministic for a given seed", () => {
@@ -107,5 +107,24 @@ describe("gallery/kv-cache model", () => {
 
   it("rejects an out-of-range position for the second-layer key", () => {
     expect(() => secondLayerKey(model, 4, 5, true)).toThrow(RangeError);
+  });
+
+  // The table in posts/techblog/ja/algorithm/kv-cache.md quotes these values.
+  it("matches the second-layer keys quoted in the article", () => {
+    const model = buildToyModel();
+    const fmt = (v: readonly number[]) => v.map((x) => x.toFixed(2)).join(", ");
+    expect(fmt(model.keys[0])).toBe("0.27, -0.49, 0.27, -0.35");
+    expect(fmt(secondLayerKey(model, 4, 1, true))).toBe(
+      "-0.81, -0.96, 0.08, -0.49",
+    );
+    expect(fmt(secondLayerKey(model, 5, 1, true))).toBe(
+      "-0.81, -0.96, 0.08, -0.49",
+    );
+    expect(fmt(secondLayerKey(model, 4, 1, false))).toBe(
+      "0.43, -0.30, 0.58, -0.58",
+    );
+    expect(fmt(secondLayerKey(model, 5, 1, false))).toBe(
+      "0.64, -0.19, 0.55, -0.52",
+    );
   });
 });

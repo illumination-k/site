@@ -141,13 +141,7 @@ describe("sitemap", () => {
     const urls = new Set(entries.map((e) => e.url));
 
     for (const locale of ["ja", "en", "es"]) {
-      for (const path of [
-        "disclaimer",
-        "privacy-policy",
-        "profile",
-        "oss",
-        "gallery",
-      ]) {
+      for (const path of ["disclaimer", "privacy-policy", "profile", "oss"]) {
         expect(urls.has(`${BASE}/${locale}/${path}`)).toBe(true);
       }
     }
@@ -160,15 +154,6 @@ describe("sitemap", () => {
     for (const locale of ["ja", "en", "es"]) {
       expect(urls.has(`${BASE}/${locale}/techblog/tag/network`)).toBe(true);
     }
-  });
-
-  it("lists gallery entries only at their content locale", async () => {
-    const entries = await sitemap();
-    const urls = new Set(entries.map((e) => e.url));
-
-    expect(urls.has(`${BASE}/ja/gallery/kv-cache`)).toBe(true);
-    expect(urls.has(`${BASE}/en/gallery/kv-cache`)).toBe(false);
-    expect(urls.has(`${BASE}/es/gallery/kv-cache`)).toBe(false);
   });
 
   it("does not include any /search URL", async () => {

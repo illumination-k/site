@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import { KvMemoryCalculator } from "./KvMemoryCalculator";
 
-describe("gallery/kv-cache KvMemoryCalculator", () => {
+describe("kv-cache KvMemoryCalculator", () => {
   it("shows the per-token size of the default preset (Llama 3.1 8B, bf16)", () => {
     render(<KvMemoryCalculator />);
     expect(screen.getByText("128 KiB")).toBeTruthy();

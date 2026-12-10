@@ -3,7 +3,6 @@ import { css, cx } from "@/styled-system/css";
 import {
   BookOpenIcon,
   CodeBracketIcon,
-  PlayCircleIcon,
   UserIcon,
 } from "@heroicons/react/24/outline";
 
@@ -76,12 +75,6 @@ export default function Home({ locale, dict }: ViewProps) {
       Icon: BookOpenIcon,
       title: dict.home.techBlog,
       sub: dict.home.techBlogSub,
-    },
-    {
-      href: `/${locale}/gallery`,
-      Icon: PlayCircleIcon,
-      title: dict.home.gallery,
-      sub: dict.home.gallerySub,
     },
     {
       href: `/${locale}/profile`,

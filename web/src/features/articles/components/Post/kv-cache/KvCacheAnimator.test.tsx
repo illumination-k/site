@@ -8,7 +8,7 @@ import {
   rowState,
 } from "./KvCacheAnimator";
 
-describe("gallery/kv-cache rowState", () => {
+describe("kv-cache rowState", () => {
   it("marks past rows as cached or recomputed depending on the mode", () => {
     expect(rowState(1, 3, 0, true)).toBe("cached");
     expect(rowState(1, 3, 0, false)).toBe("recompute");
@@ -18,7 +18,7 @@ describe("gallery/kv-cache rowState", () => {
   });
 });
 
-describe("gallery/kv-cache queryState", () => {
+describe("kv-cache queryState", () => {
   it("keeps only the current query; the previous one leaves, older ones are gone", () => {
     expect(queryState(3, 3, 0, true)).toBe("current");
     expect(queryState(2, 3, 0, true)).toBe("leaving");
@@ -32,7 +32,7 @@ describe("gallery/kv-cache queryState", () => {
   });
 });
 
-describe("gallery/kv-cache rowNote", () => {
+describe("kv-cache rowNote", () => {
   it("explains why past k, v can be kept when a new token arrives", () => {
     expect(rowNote(1, 3, 0, true)).toBe("入力は同じ → k, v 不変");
     expect(rowNote(2, 3, 0, true)).toBe(
@@ -56,7 +56,7 @@ function rowStates(attr: string) {
   );
 }
 
-describe("gallery/kv-cache KvCacheAnimator", () => {
+describe("kv-cache KvCacheAnimator", () => {
   it("keeps K/V rows while the query moves to the new token", () => {
     render(<KvCacheAnimator />);
     expect(screen.getByText("ステップ 1 / 8")).toBeTruthy();
