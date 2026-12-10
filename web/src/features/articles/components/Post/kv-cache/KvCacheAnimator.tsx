@@ -1385,20 +1385,29 @@ export function KvCacheAnimator() {
   const phase = pos % PHASE_COUNT;
   const attention = useMemo(() => attentionStep(model, step), [model, step]);
 
-  const forward = useCallback(
+  const advance = useCallback(
     () => setPos((p) => Math.min(p + 1, lastPos)),
     [lastPos],
   );
-  const backward = useCallback(() => setPos((p) => Math.max(p - 1, 0)), []);
+  // 手動の前後は再生を止める。止めないと、末尾で止まった後に ◀ を押した
+  // 瞬間に playing が残っていて自動再生が再開してしまう。
+  const forward = useCallback(() => {
+    setPlaying(false);
+    advance();
+  }, [advance]);
+  const backward = useCallback(() => {
+    setPlaying(false);
+    setPos((p) => Math.max(p - 1, 0));
+  }, []);
 
   // 末尾に達したら再生は自然に止まる（state は変えずに派生させる）。
   const isPlaying = playing && pos < lastPos;
 
   useEffect(() => {
     if (!isPlaying) return;
-    const id = window.setTimeout(forward, BASE_INTERVAL / speed);
+    const id = window.setTimeout(advance, BASE_INTERVAL / speed);
     return () => window.clearTimeout(id);
-  }, [isPlaying, pos, speed, forward]);
+  }, [isPlaying, pos, speed, advance]);
 
   const togglePlay = () => {
     if (isPlaying) {

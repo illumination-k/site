@@ -258,7 +258,16 @@ export function formatBytes(bytes: number): string {
     unit++;
   }
   const digits = value >= 100 || unit === 0 ? 0 : value >= 10 ? 1 : 2;
-  return `${Number(value.toFixed(digits))} ${UNITS[unit]}`;
+  let rounded = Number(value.toFixed(digits));
+  // 丸めで 1024 に繰り上がったら次の単位で表示し直す（"1024 KiB" を防ぐ）。
+  if (rounded >= 1024 && unit < UNITS.length - 1) {
+    rounded /= 1024;
+    unit++;
+    const nextDigits =
+      rounded >= 100 || unit === 0 ? 0 : rounded >= 10 ? 1 : 2;
+    rounded = Number(rounded.toFixed(nextDigits));
+  }
+  return `${rounded} ${UNITS[unit]}`;
 }
 
 /**
@@ -303,7 +312,13 @@ export function secondLayerKey(
   i: number,
   causal: boolean,
 ): number[] {
-  if (i < 1 || i > n || n > model.tokens.length) {
+  if (
+    !Number.isInteger(n) ||
+    !Number.isInteger(i) ||
+    i < 1 ||
+    i > n ||
+    n > model.tokens.length
+  ) {
     throw new RangeError("require 1 <= i <= n <= tokens.length");
   }
   const hidden = selfAttentionLayer(
