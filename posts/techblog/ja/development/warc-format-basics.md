@@ -25,11 +25,11 @@ Webアーカイブの標準ファイルフォーマットであるWARC (Web ARCh
 
 Webページを保存したいだけなら、単純にHTMLを`curl`でダウンロードしてディレクトリに並べればよさそうに見える。しかし実際のアーカイブには以下の要件がある。
 
-- **リクエスト/レスポンスのペアを保持する** — あるコンテンツがどのURL・どのヘッダーで返されたかを後から検証できる必要がある
-- **HTTPヘッダーを含める** — `Content-Type`や`Content-Encoding`、リダイレクトの`Location`など、再現には生のレスポンスヘッダーが必須
-- **メタデータを記録する** — クロール日時、クローラーの識別子、ペイロードのハッシュ値といったアーカイブ固有の情報
-- **大量のリソースを効率的に格納する** — 1クロールで数百万〜数十億のリソースが生成されるため、ファイルシステムに散らばらせると扱いきれない
-- **重複排除** — 同一のリソースが繰り返し取得された場合、2回目以降は参照だけ記録したい
+- **リクエスト/レスポンスのペアを保持する**：あるコンテンツがどのURL・どのヘッダーで返されたかを後から検証できる必要がある
+- **HTTPヘッダーを含める**：`Content-Type`や`Content-Encoding`、リダイレクトの`Location`など、再現には生のレスポンスヘッダーが必須
+- **メタデータを記録する**：クロール日時、クローラーの識別子、ペイロードのハッシュ値といったアーカイブ固有の情報
+- **大量のリソースを効率的に格納する**：1クロールで数百万〜数十億のリソースが生成されるため、ファイルシステムに散らばらせると扱いきれない
+- **重複排除**：同一のリソースが繰り返し取得された場合、2回目以降は参照だけ記録したい
 
 WARCはこれらの要件を満たすために設計されている。
 
@@ -69,9 +69,9 @@ WARCそのものには目次がない。特定URLのレコードを高速に引�
 
 1つのレコードは3つの要素で構成される。
 
-1. **バージョン行** — `WARC/1.1` のようにフォーマットのバージョンを宣言する
-2. **WARCヘッダー** — HTTPヘッダーに似た`Key: Value`形式のメタデータ
-3. **コンテンツブロック** — 実際のペイロード（HTTPリクエスト本体やレスポンス本体など）
+1. **バージョン行**：`WARC/1.1` のようにフォーマットのバージョンを宣言する
+2. **WARCヘッダー**：HTTPヘッダーに似た`Key: Value`形式のメタデータ
+3. **コンテンツブロック**：実際のペイロード（HTTPリクエスト本体やレスポンス本体など）
 
 ヘッダーとコンテンツブロックは空行（`\r\n`）で区切られ、各レコードの末尾には`\r\n\r\n`が付く。以下は最も単純な`response`レコードの例。
 
@@ -106,11 +106,11 @@ Content-Length: 42
 
 加えて、レコード型に応じて以下のようなヘッダーが使われる。
 
-- `WARC-Target-URI` — アーカイブ対象のURL（`request`/`response`など）
-- `WARC-Payload-Digest` — ペイロード（HTTPボディ）のハッシュ値。重複排除の判定に使う
-- `WARC-Block-Digest` — コンテンツブロック全体のハッシュ値
-- `WARC-Concurrent-To` — 同じ取得イベントに属する別レコード（例えば`response`と対になる`request`）を指す
-- `WARC-Refers-To` — 別のレコードを参照する（`revisit`で元のレコードを指す）
+- `WARC-Target-URI`：アーカイブ対象のURL（`request`/`response`など）
+- `WARC-Payload-Digest`：ペイロード（HTTPボディ）のハッシュ値。重複排除の判定に使う
+- `WARC-Block-Digest`：コンテンツブロック全体のハッシュ値
+- `WARC-Concurrent-To`：同じ取得イベントに属する別レコード（例えば`response`と対になる`request`）を指す
+- `WARC-Refers-To`：別のレコードを参照する（`revisit`で元のレコードを指す）
 
 ## 主要なレコード型
 
@@ -154,8 +154,8 @@ HTTPレイヤーの情報が不要な、生のリソースだけを格納する�
 
 ### conversion / continuation
 
-- `conversion` — 元レコードを別の形式に変換した結果を格納する（例: HTMLからプレーンテキストへの変換結果）
-- `continuation` — 大きなペイロードを複数のレコードに分割したい場合に使う。巨大ファイル向けだが、実運用ではあまり見ない
+- `conversion`：元レコードを別の形式に変換した結果を格納する（例: HTMLからプレーンテキストへの変換結果）
+- `continuation`：大きなペイロードを複数のレコードに分割したい場合に使う。巨大ファイル向けだが、実運用ではあまり見ない
 
 ## 実例: wgetでWARCを作る
 
@@ -174,9 +174,9 @@ wget \
 
 オプションの意味は以下の通り。
 
-- `--warc-file=NAME` — `NAME.warc.gz`を出力する（拡張子は自動で付く）。gzip圧縮はデフォルトで有効。無効化したい場合は`--no-warc-compression`を追加する
-- `--warc-cdx` — 同時にCDXインデックスも作成する
-- `--delete-after` — 取得したファイル本体は残さず、WARCだけを残す
+- `--warc-file=NAME`：`NAME.warc.gz`を出力する（拡張子は自動で付く）。gzip圧縮はデフォルトで有効。無効化したい場合は`--no-warc-compression`を追加する
+- `--warc-cdx`：同時にCDXインデックスも作成する
+- `--delete-after`：取得したファイル本体は残さず、WARCだけを残す
 
 実行すると`example.warc.gz`と`example.cdx`が生成される。未確認だが、Heritrixのような本格的なクローラーを使う場合も出力フォーマットはWARCなので、wgetで作ったファイルとそのまま同じツールで扱える。
 
@@ -218,8 +218,8 @@ python read_warc.py
 
 `ArchiveIterator`はgzipストリームを透過的に扱い、レコード単位で反復する。各`record`オブジェクトは2種類のヘッダーを持つ点に注意したい。
 
-- `record.rec_headers` — WARCレコードのヘッダー（`WARC-Target-URI`など）
-- `record.http_headers` — コンテンツブロック内のHTTPヘッダー（`Content-Type`など）
+- `record.rec_headers`：WARCレコードのヘッダー（`WARC-Target-URI`など）
+- `record.http_headers`：コンテンツブロック内のHTTPヘッダー（`Content-Type`など）
 
 先の「レコードはHTTPメッセージをラップしている」という構造が、そのままAPIに反映されている。
 
@@ -238,10 +238,10 @@ print(body[:200].decode("utf-8", errors="replace"))
 
 WARCを扱うツールは用途別にいくつかの層に分かれる。
 
-- **クローラー** — [Heritrix](https://github.com/internetarchive/heritrix3) (Internet Archive)、[Browsertrix Crawler](https://github.com/webrecorder/browsertrix-crawler) (Webrecorder、PlaywrightベースでJavaScriptレンダリングに対応)、wget
-- **読み書きライブラリ** — Pythonの`warcio`、Javaの`jwarc`、Rustの`warc`クレート
-- **リプレイ（再生）** — [pywb](https://github.com/webrecorder/pywb) — CDXインデックスを引いてWARCから該当レコードを返し、ブラウザ上で過去のWebサイトを閲覧できるようにする。Wayback Machineのオープンソース実装と位置付けられる
-- **大規模データセット** — [Common Crawl](https://commoncrawl.org/)は月次で数十億ページのクロールをWARC形式で公開している。S3上にファイルが置かれており、CDXインデックス経由で必要なレコードだけをダウンロードできる
+- **クローラー**：[Heritrix](https://github.com/internetarchive/heritrix3) (Internet Archive)、[Browsertrix Crawler](https://github.com/webrecorder/browsertrix-crawler) (Webrecorder、PlaywrightベースでJavaScriptレンダリングに対応)、wget
+- **読み書きライブラリ**：Pythonの`warcio`、Javaの`jwarc`、Rustの`warc`クレート
+- **リプレイ（再生）**：[pywb](https://github.com/webrecorder/pywb)：CDXインデックスを引いてWARCから該当レコードを返し、ブラウザ上で過去のWebサイトを閲覧できるようにする。Wayback Machineのオープンソース実装と位置付けられる
+- **大規模データセット**：[Common Crawl](https://commoncrawl.org/)は月次で数十億ページのクロールをWARC形式で公開している。S3上にファイルが置かれており、CDXインデックス経由で必要なレコードだけをダウンロードできる
 
 実務でWARCに触れる場面としては、(1) 自分でクロールしてアーカイブを作る、(2) Common Crawlのような既存アーカイブを解析する、の2つが主。どちらも`warcio`のような読み取りライブラリが出発点になる。
 
@@ -253,7 +253,7 @@ WARCはWebアーカイブのための地味だが実用的なフォーマット�
 
 ### 参考資料
 
-- [ISO 28500:2017 — WARC file format](https://www.iso.org/standard/68004.html)
+- [ISO 28500:2017 - WARC file format](https://www.iso.org/standard/68004.html)
 - [WARC 1.1 specification (IIPC)](https://iipc.github.io/warc-specifications/specifications/warc-format/warc-1.1/)
-- [warcio — Python library](https://github.com/webrecorder/warcio)
-- [Common Crawl — Get Started](https://commoncrawl.org/get-started)
+- [warcio - Python library](https://github.com/webrecorder/warcio)
+- [Common Crawl - Get Started](https://commoncrawl.org/get-started)

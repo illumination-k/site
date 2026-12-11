@@ -13,6 +13,7 @@ import {
   attachIdToHeadings,
   codeTitle,
   lintDirectiveSyntax,
+  lintNoEmDash,
   lintUnrenderedEmphasis,
 } from "./remark-plugins";
 import remarkDirectiveEmbedGenerator, {
@@ -50,10 +51,12 @@ export const REHYPE_PLUGINS = {
 export const REMARK_LINT_PLUGINS = [
   lintUnrenderedEmphasis,
   lintDirectiveSyntax,
+  lintNoEmDash,
 ];
 
 export {
   lintDirectiveSyntax,
+  lintNoEmDash,
   lintUnrenderedEmphasis,
 } from "./remark-plugins";
 

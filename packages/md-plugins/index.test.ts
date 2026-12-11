@@ -34,8 +34,8 @@ describe("plugin exports", () => {
     expect(REMARK_LINT_PLUGINS.length).toBeGreaterThan(0);
   });
 
-  it("REMARK_LINT_PLUGINS contains exactly 2 plugins", () => {
-    expect(REMARK_LINT_PLUGINS).toHaveLength(2);
+  it("REMARK_LINT_PLUGINS contains exactly 3 plugins", () => {
+    expect(REMARK_LINT_PLUGINS).toHaveLength(3);
   });
 
   it("all REMARK_PLUGINS entries are functions or arrays", () => {

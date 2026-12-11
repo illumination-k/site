@@ -104,9 +104,9 @@ GitHub Actionsによるデプロイでは、ユーザー割り当てマネージ
 
 スワップ操作はゼロダウンタイムで行われる。プラットフォームがソーススロットをウォームアップした後、ルーティングルールを切り替える仕組みになっている。
 
-- 通常のスワップ — ソーススロットをウォームアップ → ルーティング切り替え
-- プレビュー付きスワップ（多段階スワップ）— スワップ前に変更内容を検証可能。ただし、いずれかのスロットでサイト認証が有効な場合は使用不可
-- 自動スワップ — コードのプッシュとウォームアップ完了後に自動でスワップ。Linuxでは非対応
+- 通常のスワップ：ソーススロットをウォームアップ → ルーティング切り替え
+- プレビュー付きスワップ（多段階スワップ）：スワップ前に変更内容を検証可能。ただし、いずれかのスロットでサイト認証が有効な場合は使用不可
+- 自動スワップ：コードのプッシュとウォームアップ完了後に自動でスワップ。Linuxでは非対応
 
 #### トラフィックルーティング（カナリアリリース）
 
@@ -170,11 +170,11 @@ az webapp deployment slot create \
 
 #### 活用事例
 
-- [App ServiceやWeb App for Containersによる色んなリリース方法(Blue-Greenデプロイやカナリアリリース)](https://tech-lab.sios.jp/archives/22822) — SIOS Tech Lab。デプロイスロットを使ったBlue-Greenデプロイとカナリアリリースの実践的な解説
-- [Slotを用いたAppServiceのステージング環境とAzureDevOps PipelineのリリースによるBlueGreen Deployment](https://tech.guitarrapc.com/entry/2019/03/27/033450) — Azure DevOps Pipelineで承認フロー付きBlue-Greenデプロイを構築した実例
-- [Azure App Service でブルーグリーンデプロイする](https://qiita.com/fsdg-adachi_h/items/d1c18150b77561f5fa8a) — デプロイスロットを使ったブルーグリーンデプロイの手順
-- [Azure-Samples/github-actions-deployment-slots](https://github.com/Azure-Samples/github-actions-deployment-slots) — Microsoft公式のPRプレビューデプロイのGitHub Actionsサンプル
-- [Automated deployment slots in Azure with GitHub Actions](https://dev.to/florianlenz/automated-deployment-slots-in-azure-with-github-actions-testing-pull-requests-in-live-environments-3k05) — PRごとにスロットを動的に作成・削除するワークフローの解説
+- [App ServiceやWeb App for Containersによる色んなリリース方法(Blue-Greenデプロイやカナリアリリース)](https://tech-lab.sios.jp/archives/22822)：SIOS Tech Lab。デプロイスロットを使ったBlue-Greenデプロイとカナリアリリースの実践的な解説
+- [Slotを用いたAppServiceのステージング環境とAzureDevOps PipelineのリリースによるBlueGreen Deployment](https://tech.guitarrapc.com/entry/2019/03/27/033450)：Azure DevOps Pipelineで承認フロー付きBlue-Greenデプロイを構築した実例
+- [Azure App Service でブルーグリーンデプロイする](https://qiita.com/fsdg-adachi_h/items/d1c18150b77561f5fa8a)：デプロイスロットを使ったブルーグリーンデプロイの手順
+- [Azure-Samples/github-actions-deployment-slots](https://github.com/Azure-Samples/github-actions-deployment-slots)：Microsoft公式のPRプレビューデプロイのGitHub Actionsサンプル
+- [Automated deployment slots in Azure with GitHub Actions](https://dev.to/florianlenz/automated-deployment-slots-in-azure-with-github-actions-testing-pull-requests-in-live-environments-3k05)：PRごとにスロットを動的に作成・削除するワークフローの解説
 
 ## スケーリング
 
@@ -208,8 +208,8 @@ Premium v2/v3/v4で利用可能な新しい機能。HTTPトラフィックパタ
 
 ### 活用事例
 
-- [AppServiceにスケーリング設定をしたい！](https://zenn.dev/nomhiro/articles/appservice_scaling) — 手動/ルールベース/トラフィックベースの3種類のスケーリング方法の設定手順
-- [Azure App Service の新しい自動スケーリング(トラフィックベースの自動スケール)を試してみた](https://onarimon.jp/entry/2024/04/01/213243) — 2024年GAのトラフィックベース自動スケールの体験記。従来のルールベースとの違いを解説
+- [AppServiceにスケーリング設定をしたい！](https://zenn.dev/nomhiro/articles/appservice_scaling)：手動/ルールベース/トラフィックベースの3種類のスケーリング方法の設定手順
+- [Azure App Service の新しい自動スケーリング(トラフィックベースの自動スケール)を試してみた](https://onarimon.jp/entry/2024/04/01/213243)：2024年GAのトラフィックベース自動スケールの体験記。従来のルールベースとの違いを解説
 
 ## ネットワーク
 
@@ -239,9 +239,9 @@ App Serviceのネットワーク機能は、インバウンド（外部 → ア�
 
 ### 活用事例
 
-- [Azure App Service の VNet 統合 を試す！！(半閉域化)](https://qiita.com/aktsmm/items/e3867d02202cc10a49e3) — VNet統合の設定手順と半閉域化の実現方法
-- [Azure App Service の Private Endpoint を試す！！(半閉域化)](https://qiita.com/aktsmm/items/9ab681f82d81aae504df) — プライベートエンドポイントの設定と受信方向の閉域化を検証
-- [【Azure】App ServiceのVNet統合とプライベートリンクを利用した通信閉域化](https://techblog.ap-com.co.jp/entry/2021/03/12/150117) — VNet統合とプライベートリンクを組み合わせた閉域化構成の実践事例
+- [Azure App Service の VNet 統合 を試す！！(半閉域化)](https://qiita.com/aktsmm/items/e3867d02202cc10a49e3)：VNet統合の設定手順と半閉域化の実現方法
+- [Azure App Service の Private Endpoint を試す！！(半閉域化)](https://qiita.com/aktsmm/items/9ab681f82d81aae504df)：プライベートエンドポイントの設定と受信方向の閉域化を検証
+- [【Azure】App ServiceのVNet統合とプライベートリンクを利用した通信閉域化](https://techblog.ap-com.co.jp/entry/2021/03/12/150117)：VNet統合とプライベートリンクを組み合わせた閉域化構成の実践事例
 
 ## 認証・認可（Easy Auth）
 
@@ -261,9 +261,9 @@ App Serviceには組み込みの認証ミドルウェアがある。Windowsで�
 
 ### 活用事例
 
-- [Azure App Service の Easy Auth で Entra ID 認証する設定のまとめ](https://qiita.com/hoto17296/items/8fed6dc8c007b07a6b09) — Entra IDとEasy Authの連携パターン2種類と設定方法の詳細
-- [Azure App Service の Easy Auth で取得したアクセストークンで Microsoft Graph API を叩くまで](https://qiita.com/hoto17296/items/280e4774151e79c7a619) — Easy Authで取得したトークンでGraph APIを呼び出す実装例
-- [【Azure】EasyAuthの導入〜「管理者の承認が必要」について](https://zenn.dev/peishim/articles/df96cb7a75532d) — Easy Auth導入時の「管理者の承認が必要」エラーの対処法
+- [Azure App Service の Easy Auth で Entra ID 認証する設定のまとめ](https://qiita.com/hoto17296/items/8fed6dc8c007b07a6b09)：Entra IDとEasy Authの連携パターン2種類と設定方法の詳細
+- [Azure App Service の Easy Auth で取得したアクセストークンで Microsoft Graph API を叩くまで](https://qiita.com/hoto17296/items/280e4774151e79c7a619)：Easy Authで取得したトークンでGraph APIを呼び出す実装例
+- [【Azure】EasyAuthの導入〜「管理者の承認が必要」について](https://zenn.dev/peishim/articles/df96cb7a75532d)：Easy Auth導入時の「管理者の承認が必要」エラーの対処法
 
 ## コンテナサポート
 
@@ -281,9 +281,9 @@ Kubernetesのサイドカーパターンと同じ発想で、アプリケーシ�
 
 サイドカーの動作を理解する上で重要なのは、すべてのコンテナがネットワーク名前空間とファイルシステムを共有している点。
 
-- **ネットワーク共有** — すべてのコンテナが同じネットワーク名前空間で動作する。コンテナ間通信は`localhost:<ポート>`で行える。サービスディスカバリは不要
-- **ファイルシステム共有** — デフォルトの`/home`ボリュームがすべてのコンテナにマウントされる。追加のカスタムボリュームも定義でき、コンテナ間で共有可能（ただし非永続）
-- **ライフサイクル共有** — サイドカーはメインコンテナと一緒に起動・停止・スケールする。1つのコンテナを停止するとSIGTERMが全コンテナに送信され、ポッド全体が再起動する
+- **ネットワーク共有**：すべてのコンテナが同じネットワーク名前空間で動作する。コンテナ間通信は`localhost:<ポート>`で行える。サービスディスカバリは不要
+- **ファイルシステム共有**：デフォルトの`/home`ボリュームがすべてのコンテナにマウントされる。追加のカスタムボリュームも定義でき、コンテナ間で共有可能（ただし非永続）
+- **ライフサイクル共有**：サイドカーはメインコンテナと一緒に起動・停止・スケールする。1つのコンテナを停止するとSIGTERMが全コンテナに送信され、ポッド全体が再起動する
 
 外部HTTPトラフィック（ポート80/8080）はメインコンテナ（`isMain=true`）にのみルーティングされる。サイドカーは内部通信専用で、任意のポートで待ち受けできる。
 
@@ -314,9 +314,9 @@ ARMテンプレートでは`Microsoft.Web/sites/sitecontainers`リソースと�
 
 2025年3月から、Azureポータルで選択するだけで利用可能なプリビルト拡張機能が提供されている。
 
-- **Redis** — `localhost:6379`でインメモリキャッシュを提供。軽量キャッシュ向けで、Azure Cache for Redisの代替ではない
-- **Datadog** — APM、ロギングのテレメトリをDatadogに直接送信
-- **Phi-3 / Phi-4** — `http://localhost:11434/v1/chat/completions`でOpenAI互換のチャット補完APIを提供。初回起動時のモデル読み込みに時間がかかる。P2mv3以上のティアが推奨される
+- **Redis**：`localhost:6379`でインメモリキャッシュを提供。軽量キャッシュ向けで、Azure Cache for Redisの代替ではない
+- **Datadog**：APM、ロギングのテレメトリをDatadogに直接送信
+- **Phi-3 / Phi-4**：`http://localhost:11434/v1/chat/completions`でOpenAI互換のチャット補完APIを提供。初回起動時のモデル読み込みに時間がかかる。P2mv3以上のティアが推奨される
 
 #### 主なユースケース
 
@@ -353,12 +353,12 @@ Azure CLIの`az webapp sitecontainers convert`コマンドで既存アプリを�
 
 #### 活用事例
 
-- [Azure App ServiceへDockerコンテナをデプロイし、Webアプリを動かしてみる。-Go言語-](https://zenn.dev/akuru_jp/articles/8574be4f03d03f) — Go言語のDockerコンテナをACR経由でApp Serviceにデプロイする手順
-- [Azure App Service に Spring Boot Webサービスをデプロイする (Docker Hub カスタムコンテナイメージ)](https://qiita.com/studio_meowtoon/items/29b6d9dadcece2d723e2) — Docker HubからSpring Bootコンテナイメージをデプロイする手順
-- [App Service Sidecar Tips](https://qiita.com/georgeOsdDev@github/items/8df014c0fea153659074) — サイドカー構成のTipsとハマりどころ
-- [Global Availability: Sidecar Extensibility in Azure App Service](https://azure.github.io/AppService/2024/11/08/Global-Availability-Sidecars.html) — GA発表とアーキテクチャ解説
-- [Sidecar Extensions（Redis, Datadog, Phi-3/4）](https://azure.github.io/AppService/2025/03/19/Sidecar-extensions.html) — プリビルト拡張機能の紹介
-- [Docker Compose Migration Guide](https://azure.github.io/AppService/2025/04/01/Docker-compose-migration.html) — Docker Composeからサイドカーへの移行ガイド
+- [Azure App ServiceへDockerコンテナをデプロイし、Webアプリを動かしてみる。-Go言語-](https://zenn.dev/akuru_jp/articles/8574be4f03d03f)：Go言語のDockerコンテナをACR経由でApp Serviceにデプロイする手順
+- [Azure App Service に Spring Boot Webサービスをデプロイする (Docker Hub カスタムコンテナイメージ)](https://qiita.com/studio_meowtoon/items/29b6d9dadcece2d723e2)：Docker HubからSpring Bootコンテナイメージをデプロイする手順
+- [App Service Sidecar Tips](https://qiita.com/georgeOsdDev@github/items/8df014c0fea153659074)：サイドカー構成のTipsとハマりどころ
+- [Global Availability: Sidecar Extensibility in Azure App Service](https://azure.github.io/AppService/2024/11/08/Global-Availability-Sidecars.html)：GA発表とアーキテクチャ解説
+- [Sidecar Extensions（Redis, Datadog, Phi-3/4）](https://azure.github.io/AppService/2025/03/19/Sidecar-extensions.html)：プリビルト拡張機能の紹介
+- [Docker Compose Migration Guide](https://azure.github.io/AppService/2025/04/01/Docker-compose-migration.html)：Docker Composeからサイドカーへの移行ガイド
 
 ## バックグラウンドジョブ（WebJobs）
 
@@ -377,16 +377,16 @@ Webアプリと同じインスタンス上でバックグラウンドプログ�
 
 ### 活用事例
 
-- [AppServiceのWebJobを試してみた](https://qiita.com/momijisan/items/ab3b5c3300d8972ec480) — WebJobの作成からポータルでのデプロイまでの体験記
-- [Azure App Service for Linux でパブリックプレビューの WebJobs (Cron) を試してみた](https://qiita.com/mnrst/items/81a107a399b725872269) — Linux版App ServiceでのWebJobs(Cron)を試した記事
+- [AppServiceのWebJobを試してみた](https://qiita.com/momijisan/items/ab3b5c3300d8972ec480)：WebJobの作成からポータルでのデプロイまでの体験記
+- [Azure App Service for Linux でパブリックプレビューの WebJobs (Cron) を試してみた](https://qiita.com/mnrst/items/81a107a399b725872269)：Linux版App ServiceでのWebJobs(Cron)を試した記事
 
 ## 監視・診断
 
-- Application Insights — APM、分散トレーシング、ライブメトリクス。自動インストルメンテーション対応（後述）
-- 診断ログ — アプリケーションログ、Webサーバーログ、詳細エラーメッセージ、失敗リクエストトレーシング
-- ログストリーミング — リアルタイムでログを確認
-- ヘルスチェック — 指定パスへの定期的なpingでインスタンスの正常性を監視。異常なインスタンスはロードバランサーから除外される
-- Kuduコンソール — プロセスエクスプローラー、環境情報、高度な診断ツール
+- Application Insights：APM、分散トレーシング、ライブメトリクス。自動インストルメンテーション対応（後述）
+- 診断ログ：アプリケーションログ、Webサーバーログ、詳細エラーメッセージ、失敗リクエストトレーシング
+- ログストリーミング：リアルタイムでログを確認
+- ヘルスチェック：指定パスへの定期的なpingでインスタンスの正常性を監視。異常なインスタンスはロードバランサーから除外される
+- Kuduコンソール：プロセスエクスプローラー、環境情報、高度な診断ツール
 
 ## 他Azureサービスとの連携
 
@@ -412,9 +412,9 @@ App Serviceの強みとして、他のAzureサービスとの連携が充実し�
 
 #### 活用事例
 
-- [Azure App Service から Azure Key Vault を安全に利用する（ASP.NET Core編）](https://zenn.dev/zead/articles/appservice-keyvault) — マネージドIDを使ったKey Vaultへのセキュアな接続方法
-- [Key Vault のパスワードを Web App から使ってみた](https://zenn.dev/sabainfra/articles/37d19562de08b2) — Key VaultのシークレットをWeb Appのアプリ設定から参照する手順
-- [Azure App Service: Key Vault参照がSystem AssignedからUser Assignedに切り替わらない問題](https://qiita.com/rikuto125/items/2f58dbe06b2276bc0777) — マネージドIDの種別切り替え時の問題と解決策
+- [Azure App Service から Azure Key Vault を安全に利用する（ASP.NET Core編）](https://zenn.dev/zead/articles/appservice-keyvault)：マネージドIDを使ったKey Vaultへのセキュアな接続方法
+- [Key Vault のパスワードを Web App から使ってみた](https://zenn.dev/sabainfra/articles/37d19562de08b2)：Key VaultのシークレットをWeb Appのアプリ設定から参照する手順
+- [Azure App Service: Key Vault参照がSystem AssignedからUser Assignedに切り替わらない問題](https://qiita.com/rikuto125/items/2f58dbe06b2276bc0777)：マネージドIDの種別切り替え時の問題と解決策
 
 ### Azure Storage連携
 
@@ -429,9 +429,9 @@ Azure Storageをアプリのファイルシステム上のローカルパスと�
 
 #### 活用事例
 
-- [Azure App Service on Windows での Azureストレージマウント機能を設定してみる](https://dev.classmethod.jp/articles/azure-app-serivice-for-windows-azure-storage-mount/) — Windows版App ServiceでのStorageマウント設定を検証
-- [Azure WebAppsにAzure Storageをセキュアにマウントする](https://zenn.dev/ibaraki/articles/c14da092012c2d) — プライベートエンドポイント経由でStorageをセキュアにマウントする構成
-- [Azure FilesをAzure App Serviceのドライブとしてマウントする](https://tech.kentem.jp/entry/2023/12/21/090000) — Azure Filesをファイル共有として利用する実践事例
+- [Azure App Service on Windows での Azureストレージマウント機能を設定してみる](https://dev.classmethod.jp/articles/azure-app-serivice-for-windows-azure-storage-mount/)：Windows版App ServiceでのStorageマウント設定を検証
+- [Azure WebAppsにAzure Storageをセキュアにマウントする](https://zenn.dev/ibaraki/articles/c14da092012c2d)：プライベートエンドポイント経由でStorageをセキュアにマウントする構成
+- [Azure FilesをAzure App Serviceのドライブとしてマウントする](https://tech.kentem.jp/entry/2023/12/21/090000)：Azure Filesをファイル共有として利用する実践事例
 
 ### Azure Database連携（SQL / Cosmos DB）
 
@@ -452,24 +452,24 @@ Azure PortalのService Connectorを使えば、この設定を自動化できる
 
 #### 活用事例
 
-- [マネージド ID を使用した Azure SQL Database への接続と接続元アプリの特定](https://qiita.com/endori/items/805a2f0542521977c9a5) — マネージドIDでSQL Databaseに接続し、接続元アプリを特定する方法
-- [Azure Cosmos DBにAzure App Serviceから読み書きするための設定](https://qiita.com/yakigac/items/1b74f3c74e47b0045705) — App ServiceからCosmos DBへの読み書き設定の実践手順
-- [Azure WebAppsとAzure SQL Databaseをセキュアに接続する](https://zenn.dev/ibaraki/articles/2dca271069c851) — VNet統合やプライベートエンドポイントを活用したセキュアな接続構成
+- [マネージド ID を使用した Azure SQL Database への接続と接続元アプリの特定](https://qiita.com/endori/items/805a2f0542521977c9a5)：マネージドIDでSQL Databaseに接続し、接続元アプリを特定する方法
+- [Azure Cosmos DBにAzure App Serviceから読み書きするための設定](https://qiita.com/yakigac/items/1b74f3c74e47b0045705)：App ServiceからCosmos DBへの読み書き設定の実践手順
+- [Azure WebAppsとAzure SQL Databaseをセキュアに接続する](https://zenn.dev/ibaraki/articles/2dca271069c851)：VNet統合やプライベートエンドポイントを活用したセキュアな接続構成
 
 ### Azure Front Door / Application Gateway
 
 App Serviceの前段にリバースプロキシ / WAF / CDNとして配置する構成。
 
-- Azure Front Door — グローバルL7ロードバランサー + CDN + WAF。Front Door PremiumではPrivate Linkを使ってApp Serviceとプライベート接続が可能
-- Application Gateway — リージョナルL7ロードバランサー + WAF。Private EndpointsまたはService Endpointsと組み合わせてApp Serviceを公開制限できる
+- Azure Front Door：グローバルL7ロードバランサー + CDN + WAF。Front Door PremiumではPrivate Linkを使ってApp Serviceとプライベート接続が可能
+- Application Gateway：リージョナルL7ロードバランサー + WAF。Private EndpointsまたはService Endpointsと組み合わせてApp Serviceを公開制限できる
 
 Front Door経由でEasy Authを使う場合は、`forwardProxy.convention`を`Standard`に設定して`X-Forwarded-Host`ヘッダーを認識させる必要がある。
 
 #### 活用事例
 
-- [Azure でリバースプロキシを使うときに覚えておきたいこと](https://zenn.dev/acompany/articles/f97ac16bbdf0ae) — Front Doorを数ヶ月使った実務経験に基づく備忘録
-- [Azure Front Doorを使って複数のAzure App Serviceへパスベースルーティングさせる](https://dev.classmethod.jp/articles/azure-front-door-multi-path-routing/) — Front Doorで複数App Serviceへのパスベースルーティングを構築した実例
-- [Azure WebAppsの手前にApplication Gatewayを設置する](https://zenn.dev/ibaraki/articles/f1d971cd0c7d35) — Application GatewayをApp Serviceの前段に配置する構成の構築手順
+- [Azure でリバースプロキシを使うときに覚えておきたいこと](https://zenn.dev/acompany/articles/f97ac16bbdf0ae)：Front Doorを数ヶ月使った実務経験に基づく備忘録
+- [Azure Front Doorを使って複数のAzure App Serviceへパスベースルーティングさせる](https://dev.classmethod.jp/articles/azure-front-door-multi-path-routing/)：Front Doorで複数App Serviceへのパスベースルーティングを構築した実例
+- [Azure WebAppsの手前にApplication Gatewayを設置する](https://zenn.dev/ibaraki/articles/f1d971cd0c7d35)：Application GatewayをApp Serviceの前段に配置する構成の構築手順
 
 ### Application Insights（自動インストルメンテーション）
 
@@ -486,8 +486,8 @@ Azureポータルからトグル1つで有効化でき、コード変更なし�
 
 #### 活用事例
 
-- [Azure Monitor Application Insights を App Service Web アプリに設定する](https://qiita.com/studio_meowtoon/items/f757541f140e91b04516) — Azure CLIを使ったApplication Insightsの設定手順
-- [Application Insightsの可用性テストで外形監視やってみた](https://qiita.com/hiro10149084/items/c88174082509409633cc) — 可用性テストを使った外形監視の設定体験記
+- [Azure Monitor Application Insights を App Service Web アプリに設定する](https://qiita.com/studio_meowtoon/items/f757541f140e91b04516)：Azure CLIを使ったApplication Insightsの設定手順
+- [Application Insightsの可用性テストで外形監視やってみた](https://qiita.com/hiro10149084/items/c88174082509409633cc)：可用性テストを使った外形監視の設定体験記
 
 ### Azure Container Registry (ACR)
 
@@ -497,8 +497,8 @@ ACRのWebhookを設定すれば、`docker push`をトリガーにApp Serviceが�
 
 #### 活用事例
 
-- [Container Registryにプッシュしたら自動でApp Serviceのコンテナを最新化する](https://qiita.com/Shoma0210/items/d30c1788617d2668e3bb) — ACRへのpush時にWebhookでApp Serviceコンテナを自動更新する設定
-- [Azure App Service におけるコードとコンテナのデプロイ方法の比較](https://qiita.com/mshdtksk/items/a26c75378f2748769c39) — コードデプロイとACRコンテナデプロイの比較
+- [Container Registryにプッシュしたら自動でApp Serviceのコンテナを最新化する](https://qiita.com/Shoma0210/items/d30c1788617d2668e3bb)：ACRへのpush時にWebhookでApp Serviceコンテナを自動更新する設定
+- [Azure App Service におけるコードとコンテナのデプロイ方法の比較](https://qiita.com/mshdtksk/items/a26c75378f2748769c39)：コードデプロイとACRコンテナデプロイの比較
 
 ### Service Bus / Event Grid
 
@@ -539,11 +539,11 @@ ASEは`/24`サブネットにデプロイされ、内部VIP（プライベート
 
 把握しておくべき主な制限。
 
-- デプロイスロット — Standard以上でないと使えない
-- オートスケール — Standard以上
-- Always On — Basic以上（Free/Sharedではアプリが20分後にアイドル化）
-- VNet統合 — Basic以上
-- カスタムドメインSSL — Shared以上（FreeではSSL不可）
+- デプロイスロット：Standard以上でないと使えない
+- オートスケール：Standard以上
+- Always On：Basic以上（Free/Sharedではアプリが20分後にアイドル化）
+- VNet統合：Basic以上
+- カスタムドメインSSL：Shared以上（FreeではSSL不可）
 
 ### プラットフォーム制約
 
