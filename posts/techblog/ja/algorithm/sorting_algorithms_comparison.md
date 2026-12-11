@@ -43,7 +43,7 @@ updated_at: 2026-03-21
 
 本記事では、Python・JavaScript・Rust・Go・Rの5言語について、標準ライブラリで採用されているソートアルゴリズムの仕組みと設計思想を比較します。
 
-## Python — Timsort + Powersortマージポリシー
+## Python：Timsort + Powersortマージポリシー
 
 ### Timsortの基本
 
@@ -78,11 +78,11 @@ data.sort(key=lambda x: x[0])
 # 同じキーの要素は元の順序が保持される
 ```
 
-## JavaScript — エンジン依存のソート実装
+## JavaScript：エンジン依存のソート実装
 
 JavaScriptのソートアルゴリズムはECMAScript仕様では具体的なアルゴリズムを規定しておらず、エンジンごとに異なる実装を採用しています。ES2019からは安定ソートであることが仕様上要求されるようになりました。
 
-### V8（Chrome / Node.js）— Timsort
+### V8（Chrome / Node.js）：Timsort
 
 V8エンジンはChrome 70（2018年）で、それまで使っていたQuickSortから[Timsortに切り替えました](https://v8.dev/blog/array-sort)。
 
@@ -92,11 +92,11 @@ V8のTimsort実装の特徴は以下の通りです。
 - それ以上の配列にはTimsortを適用
 - 実装はV8独自のTorque言語で記述されている
 
-### SpiderMonkey（Firefox）— Merge Sort
+### SpiderMonkey（Firefox）：Merge Sort
 
 Mozillaの[SpiderMonkey](https://bugzilla.mozilla.org/show_bug.cgi?id=224128)エンジンはMerge Sortを採用しています。以前はQuickSortを使用していましたが、安定性の観点からMerge Sortに切り替えられました。TimSortの導入も検討されましたが、ライセンスの互換性の問題（GPL v2とMPL 2の非互換）から見送られています。
 
-### JavaScriptCore（Safari）— Timsort変種
+### JavaScriptCore（Safari）：Timsort変種
 
 AppleのJavaScriptCoreエンジンもTimsortの変種を採用しています。
 
@@ -119,7 +119,7 @@ data.sort((a, b) => a.age - b.age);
 | SpiderMonkey   | Firefox               | Merge Sort   |
 | JavaScriptCore | Safari                | Timsort変種  |
 
-## Rust — driftsort（安定）/ ipnsort（不安定）
+## Rust：driftsort（安定）/ ipnsort（不安定）
 
 Rustは[Rust 1.81](https://releases.rs/docs/1.81.0/)（2024年8月）で、安定ソートと不安定ソートの両方を刷新しました。Rustの標準ライブラリにおけるソートアルゴリズムの最大のアップデートです。
 
@@ -130,7 +130,7 @@ Rust 1.81以前は以下のアルゴリズムを使用していました。
 - `slice::sort()`: 修正版Timsort（安定ソート）
 - `slice::sort_unstable()`: pdqsort（不安定ソート）
 
-### driftsort — 新しい安定ソート
+### driftsort：新しい安定ソート
 
 [driftsort](https://github.com/Voultapher/driftsort)はOrson PetersとLukas Bergdollによって設計された安定ソートで、glidesortから派生しています。
 
@@ -142,7 +142,7 @@ driftsortの主な特徴は以下の通りです。
 
 性能面では、ランダム入力で旧実装比2倍以上、低カーディナリティパターン（`random_d20`など）では最大17倍の高速化が報告されています。
 
-### ipnsort — 新しい不安定ソート
+### ipnsort：新しい不安定ソート
 
 [ipnsort](https://github.com/Voultapher/sort-research-rs/blob/main/writeup/ipnsort_introduction/text.md)はpdqsortを出発点として設計された不安定ソートです。
 
@@ -165,7 +165,7 @@ v.sort_unstable();
 
 Rust 1.81の新しいソート実装は、比較関数が全順序を満たさない場合にパニックする可能性があります。旧実装では黙って不正な結果を返していましたが、新実装では不整合を検出するように設計されています。
 
-## Go — pdqsort
+## Go：pdqsort
 
 Go 1.19（2022年8月）で、`sort`パッケージの内部アルゴリズムが[pdqsort](https://github.com/golang/go/issues/50154)（Pattern-Defeating Quicksort）に切り替わりました。この提案はByteDanceのプログラミング言語チームによるものです。
 
@@ -211,7 +211,7 @@ slices.SortStableFunc(s, func(a, b int) int {
 
 Go標準ライブラリでは、pdqsortからDual-Pivot Quicksortへの置き換えも[提案](https://github.com/golang/go/issues/61027)されています。
 
-## R — Radix Sort / Shell Sort
+## R：Radix Sort / Shell Sort
 
 Rの[`sort()`](https://stat.ethz.ch/R-manual/R-patched/library/base/html/sort.html)は`method`引数で複数のソートアルゴリズムを明示的に選択できる点が特徴的です。
 

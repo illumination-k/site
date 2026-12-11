@@ -1,6 +1,6 @@
 ---
 uuid: ba9eb27a-e56c-4e44-924f-4b921ef3e222
-title: "Mutation Testing サーベイ — Go, Rust, Python, TypeScript の主要ツール比較"
+title: "Mutation Testing サーベイ：Go, Rust, Python, TypeScript の主要ツール比較"
 description: "Go, Rust, Python, TypeScriptにおけるmutation testingツールを比較し、各言語での導入方法・テストフレームワーク連携・差分ベースの最適化手法を解説します。"
 category: techblog
 lang: ja
@@ -457,9 +457,9 @@ go-mutestingの方はターゲットを引数で柔軟に指定でき、ファ�
 
 このサイトはpnpm + Turboのモノレポで、mutation testingの対象は以下の3パッケージ。
 
-- **md-plugins** — remarkプラグイン（見出しID付与、コードタイトル、GitHub埋め込み等）
-- **ipynb2md** — Jupyter Notebookのmarkdown変換
-- **cli** — 記事処理CLI（画像最適化、OG画像生成、RSS生成）
+- **md-plugins**：remarkプラグイン（見出しID付与、コードタイトル、GitHub埋め込み等）
+- **ipynb2md**：Jupyter Notebookのmarkdown変換
+- **cli**：記事処理CLI（画像最適化、OG画像生成、RSS生成）
 
 webパッケージ（Next.jsフロントエンド）はUIコンポーネント中心のためmutation testingの対象外とし、vitestのカバレッジのみ計測している。
 

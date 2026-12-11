@@ -1,6 +1,6 @@
 ---
 uuid: ba9eb27a-e56c-4e44-924f-4b921ef3e222
-title: "Mutation Testing Survey — Comparing Major Tools for Go, Rust, Python, and TypeScript"
+title: "Mutation Testing Survey: Comparing Major Tools for Go, Rust, Python, and TypeScript"
 description: "A comparison of mutation testing tools for Go, Rust, Python, and TypeScript, covering setup, test framework integration, and diff-based optimization techniques for each language."
 category: techblog
 lang: en
@@ -42,7 +42,7 @@ Mutation testing addresses this problem and works as follows:
 2. Run the test suite against each mutant
 3. If a test fails, it's killed (successfully detected); if all tests pass, it survived (detection failed)
 
-Ultimately, the Mutation Score — the proportion of killed mutants — serves as the quality metric for the test suite.
+Ultimately, the Mutation Score (the proportion of killed mutants) serves as the quality metric for the test suite.
 
 $$\text{Mutation Score} = \frac{\text{Killed Mutants}}{\text{Total Mutants} - \text{Equivalent Mutants}} \times 100$$
 
@@ -413,7 +413,7 @@ gremlins unleash ./pkg/math/...
 
 Gremlins uses `go test` directly. While Go has third-party test frameworks (such as testify), they all run via `go test`, so no additional configuration is needed.
 
-A notable feature of Gremlins is that it pre-collects coverage information and only mutates code covered by tests. Code that is not covered has no tests to begin with, so performing mutation testing on it would be meaningless — a sensible approach.
+A notable feature of Gremlins is that it pre-collects coverage information and only mutates code covered by tests. Code that is not covered has no tests to begin with, so performing mutation testing on it would be meaningless, a sensible approach.
 
 ### Diff-Based Execution Reduction
 
@@ -447,7 +447,7 @@ go-mutesting allows flexible target specification via arguments, supporting exec
 
 - Testing all mutants takes time. Start with diff-based execution and combine it with periodic full runs on the main branch for a practical approach
 - A 100% Mutation Score is not necessary. Due to the existence of equivalent mutants, aiming for around 80% is reasonable
-- Don't apply it to the entire project from the start — begin gradually with critical modules
+- Don't apply it to the entire project from the start, begin gradually with critical modules
 
 ## In Practice: Introducing StrykerJS to This Blog
 
@@ -457,9 +457,9 @@ I introduced StrykerJS to this blog (illumination-k.dev) itself and built a syst
 
 This site is a pnpm + Turbo monorepo, and mutation testing targets the following three packages:
 
-- **md-plugins** — remark plugins (heading ID assignment, code titles, GitHub embeds, etc.)
-- **ipynb2md** — Jupyter Notebook to Markdown conversion
-- **cli** — Post processing CLI (image optimization, OG image generation, RSS generation)
+- **md-plugins** - remark plugins (heading ID assignment, code titles, GitHub embeds, etc.)
+- **ipynb2md** - Jupyter Notebook to Markdown conversion
+- **cli** - Post processing CLI (image optimization, OG image generation, RSS generation)
 
 The web package (Next.js frontend) is primarily UI components and is excluded from mutation testing; only vitest coverage is measured.
 
@@ -509,7 +509,7 @@ The following workflow was configured in GitHub Actions:
 
 Mutation testing is a technique for "testing the quality of your tests," and tools exist for all four languages. Tool maturity varies, with StrykerJS (TypeScript) and mutmut (Python) having the most complete ecosystems. cargo-mutants (Rust) has strong affinity with Rust's type system and offers the convenience of zero-configuration startup. Gremlins for Go is still in the 0.x series but provides practical features like coverage-based filtering.
 
-For CI integration, diff-based execution (StrykerJS's `--incremental`, cargo-mutants' `--in-diff`, mutmut's `--paths-to-mutate`) is practically essential. Full runs should be limited to periodic execution on the main branch, while PRs should target only changed code — this is the practical approach.
+For CI integration, diff-based execution (StrykerJS's `--incremental`, cargo-mutants' `--in-diff`, mutmut's `--paths-to-mutate`) is practically essential. Full runs should be limited to periodic execution on the main branch, while PRs should target only changed code: this is the practical approach.
 
 ## References
 

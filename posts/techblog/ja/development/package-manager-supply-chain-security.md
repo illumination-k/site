@@ -1,6 +1,6 @@
 ---
 uuid: 0b64ccc8-009a-4413-b51c-70a9565c37fa
-title: "パッケージマネージャーのサプライチェーン攻撃対策 — uv, pnpm, bun, cargo, go の比較"
+title: "パッケージマネージャーのサプライチェーン攻撃対策：uv, pnpm, bun, cargo, go の比較"
 description: "LiteLLMサプライチェーン攻撃を背景に、uv・pnpm・bun・cargo・goのminimumReleaseAge等の防御機能を比較する。2026年12月時点の最新動向（pnpm 11のデフォルト化、Cargo 1.100の安定化、npm 12など）も反映。"
 category: techblog
 lang: ja
@@ -42,15 +42,15 @@ updated_at: 2026-12-09
 
 | 機能                     | uv                        | pnpm                             | bun                            | Cargo                             | Go                 |
 | ------------------------ | ------------------------- | -------------------------------- | ------------------------------ | --------------------------------- | ------------------ |
-| **最小リリース経過時間** | `exclude-newer`           | `minimumReleaseAge`              | `minimumReleaseAge`            | `registry.global-min-publish-age` | — (MVS で緩和)     |
-| **デフォルトで有効**     | —                         | ○ (v11〜, 1日)                   | —                              | —                                 | —                  |
-| **パッケージ単位の除外** | `exclude-newer-package`   | `minimumReleaseAgeExclude`       | `minimumReleaseAgeExcludes`    | — (レジストリ単位の上書きのみ)    | —                  |
+| **最小リリース経過時間** | `exclude-newer`           | `minimumReleaseAge`              | `minimumReleaseAge`            | `registry.global-min-publish-age` | なし (MVS で緩和)  |
+| **デフォルトで有効**     | なし                      | ○ (v11〜, 1日)                   | なし                           | なし                              | なし               |
+| **パッケージ単位の除外** | `exclude-newer-package`   | `minimumReleaseAgeExclude`       | `minimumReleaseAgeExcludes`    | なし (レジストリ単位の上書きのみ) | なし               |
 | **lockfile 固定モード**  | `--locked` / `--frozen`   | `--frozen-lockfile`              | `--frozen-lockfile` / `bun ci` | `--frozen` / `--locked`           | `go.sum` + proxy   |
 | **ハッシュ検証**         | ○                         | ○                                | ○                              | ○                                 | ○ (sum.golang.org) |
-| **ビルドスクリプト制限** | — (wheel ベース)          | `allowBuilds` (デフォルトで制限) | `trustedDependencies`          | —                                 | —                  |
-| **provenance 検証**      | —                         | `trustPolicy`                    | —                              | —                                 | —                  |
+| **ビルドスクリプト制限** | なし (wheel ベース)       | `allowBuilds` (デフォルトで制限) | `trustedDependencies`          | なし                              | なし               |
+| **provenance 検証**      | なし                      | `trustPolicy`                    | なし                           | なし                              | なし               |
 | **脆弱性スキャン**       | `uv-secure` / `pip-audit` | `pnpm audit`                     | `bun audit`                    | `cargo-audit`                     | `govulncheck`      |
-| **コード監査**           | —                         | —                                | —                              | `cargo-vet` / `cargo-crev`        | —                  |
+| **コード監査**           | なし                      | なし                             | なし                           | `cargo-vet` / `cargo-crev`        | なし               |
 
 ## 背景: LiteLLM サプライチェーン攻撃（2026年3月）
 
@@ -96,7 +96,7 @@ PyPI がパッケージを検疫・削除
 - 悪意あるバージョンの公開から検疫まで**約2時間半**。この間にインストールしたユーザーが影響を受けた
 - v1.82.6が最後の安全なバージョン
 - TeamPCPによるTrivy侵害を起点とした一連の攻撃では、Checkmarx KICS、Telnyx（PyPI）、45以上のnpmパッケージも侵害され、5日間でGitHub Actions、Docker Hub、npm、Open VSX、PyPIにまたがる連鎖的な攻撃が展開された
-- LiteLLMの公式Dockerイメージは`requirements.txt`で依存関係を固定していたため影響を受けなかった — **lockfileの固定が有効に機能した実例**
+- LiteLLMの公式Dockerイメージは`requirements.txt`で依存関係を固定していたため影響を受けなかった、**lockfileの固定が有効に機能した実例**
 
 この事件は、**公開直後のパッケージバージョンを無条件にインストールするパッケージマネージャーの動作**がサプライチェーン攻撃を容易にしていることを明確に示した。
 
@@ -248,7 +248,7 @@ Go MVS:                     require >= 1.5.0 → 1.5.0 をインストール
 | ツール | 設定                                           | 単位         | 導入                 | デフォルト                 |
 | ------ | ---------------------------------------------- | ------------ | -------------------- | -------------------------- |
 | npm    | `min-release-age` / `min-release-age-exclude`  | 日           | 11.10.0（2026年2月） | 無効                       |
-| Yarn   | `npmMinimalAgeGate` / `npmPreapprovedPackages` | 期間文字列   | —                    | 4.15.0（2026年5月）から1日 |
+| Yarn   | `npmMinimalAgeGate` / `npmPreapprovedPackages` | 期間文字列   | なし                 | 4.15.0（2026年5月）から1日 |
 | Deno   | `minimumDependencyAge`                         | 分・ISO 8601 | 2.6（2025年12月）    | 2.9（2026年6月）から24時間 |
 | pip    | `--uploaded-prior-to`                          | 日時・`P3D`  | 26.0（2026年1月）    | 無効                       |
 
