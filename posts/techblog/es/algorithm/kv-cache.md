@@ -143,12 +143,12 @@ Solo para la primera capa bastaría con usar la fórmula de actualización anter
 
 Ampliamos a 2 capas el modelo pequeño usado en la animación inicial y comparamos la máscara causal con la atención bidireccional. Para simplificar, se omiten la FFN y la normalización y se incluyen solo las conexiones residuales; además, la segunda capa usa los mismos pesos que la primera. Calculamos el Key de la segunda capa $k_1^{(2)}$ en la posición 1 ("The") en dos momentos: con la entrada hasta el cuarto token y tras añadir el quinto token.
 
-| Atención | Momento | $k_1^{(2)}$ |
-| ------ | --------- | ----------------------------- |
-| Causal | 4 tokens | `(-0.81, -0.96, 0.08, -0.49)` |
-| Causal | 5 tokens | `(-0.81, -0.96, 0.08, -0.49)` |
-| Bidireccional | 4 tokens | `(0.43, -0.30, 0.58, -0.58)` |
-| Bidireccional | 5 tokens | `(0.64, -0.19, 0.55, -0.52)` |
+| Atención      | Momento  | $k_1^{(2)}$                   |
+| ------------- | -------- | ----------------------------- |
+| Causal        | 4 tokens | `(-0.81, -0.96, 0.08, -0.49)` |
+| Causal        | 5 tokens | `(-0.81, -0.96, 0.08, -0.49)` |
+| Bidireccional | 4 tokens | `(0.43, -0.30, 0.58, -0.58)`  |
+| Bidireccional | 5 tokens | `(0.64, -0.19, 0.55, -0.52)`  |
 
 Con la máscara causal, el valor se mantiene igual aunque se añada el quinto token, mientras que con la atención bidireccional cambia. El $k_1^{(1)}$ de la primera capa es `(0.27, -0.49, 0.27, -0.35)` y no cambia en ninguno de los dos casos. Aun así, con la atención bidireccional el valor cambia en la segunda capa.
 
@@ -164,10 +164,10 @@ En el modelo pequeño de la animación inicial, con caché el cálculo de k, v e
 
 Sea $d$ la dimensión del modelo, y comparemos el cálculo por capa en el paso $t$. Sin caché, se vuelve a procesar todo el prefijo de longitud $t$. Para ello hacen falta $t$ copias de los productos de matrices por token, como las proyecciones y la FFN, y un número de cálculos de puntuaciones de atención del orden de $O(t^2)$.
 
-|                  | Cálculo en el paso $t$ | Total para generar $n$ tokens |
-| ---------------- | ------------------- | --------------------- |
-| Sin caché   | $O(t d^2 + t^2 d)$  | $O(n^2 d^2 + n^3 d)$  |
-| Con caché KV | $O(d^2 + t d)$      | $O(n d^2 + n^2 d)$    |
+|              | Cálculo en el paso $t$ | Total para generar $n$ tokens |
+| ------------ | ---------------------- | ----------------------------- |
+| Sin caché    | $O(t d^2 + t^2 d)$     | $O(n^2 d^2 + n^3 d)$          |
+| Con caché KV | $O(d^2 + t d)$         | $O(n d^2 + n^2 d)$            |
 
 La caché elimina por completo los productos de matrices correspondientes a los tokens del pasado. En cambio, el término $O(td)$ de la atención permanece. Un token nuevo tiene que hacer referencia a todos los tokens anteriores, así que cuanto más largo sea el contexto, más lenta será la generación por token.
 

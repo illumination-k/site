@@ -49,13 +49,13 @@ If you cut out the individual elements and view them as a list, none of them may
 
 The essence of attack path analysis is to abstract a complex IT environment into three elements: "nodes (vertices)," "edges (directed edges)," and "endpoints (the goals to protect)." Using Active Directory as an example, the representative nodes and edges can be organized as follows.
 
-| Element | Examples of types                      | Meaning in the graph                                                             |
-| :------ | :------------------------------------- | :------------------------------------------------------------------------------- |
-| Node    | User / Group / Computer / GPO / Domain | A principal that holds permissions, or an object that can be controlled or compromised |
-| Edge    | `MemberOf`                             | A relationship in which membership in a group lets you inherit that group's permissions |
-| Edge    | `AdminTo`                              | A relationship in which you hold local administrator rights over the target computer |
-| Edge    | `HasSession`                           | A relationship in which a user's active session exists on the target computer    |
-| Edge    | `GenericAll`                           | A relationship in which you hold full control over the target object             |
+| Element | Examples of types                      | Meaning in the graph                                                                                          |
+| :------ | :------------------------------------- | :------------------------------------------------------------------------------------------------------------ |
+| Node    | User / Group / Computer / GPO / Domain | A principal that holds permissions, or an object that can be controlled or compromised                        |
+| Edge    | `MemberOf`                             | A relationship in which membership in a group lets you inherit that group's permissions                       |
+| Edge    | `AdminTo`                              | A relationship in which you hold local administrator rights over the target computer                          |
+| Edge    | `HasSession`                           | A relationship in which a user's active session exists on the target computer                                 |
+| Edge    | `GenericAll`                           | A relationship in which you hold full control over the target object                                          |
 | Edge    | `WriteDacl`                            | A relationship in which you can rewrite the target's access control list (ACL) and grant yourself permissions |
 
 What matters here is how edges are distinguished. Ordinary vulnerability management focuses on software flaws such as CVEs, but the edges of an attack path graph do not represent CVEs themselves. An edge represents "a permission relationship or state transition that an attacker can abuse." A misconfiguration, an excessive delegation, or even a legitimate feature configured exactly as intended is drawn as an edge if it lets a compromise advance to the next node.
@@ -160,13 +160,13 @@ Abstracting the discussion so far by one level, an attack path analysis system c
 
 BloodHound is a good example of this trio implemented for Active Directory, but the same structure has spread to the worlds of cloud and containers. Lining up representative open source tools and frameworks makes the differences clear.
 
-| Tool / mechanism     | Main targets                                 | Role and characteristics of the graph foundation           | Notes                                                              |
-| :------------------- | :------------------------------------------- | :--------------------------------------------------------- | :--------------------------------------------------------------- |
-| AzureHound           | Microsoft Entra ID / Azure                   | A collector for BloodHound                                 | Data is loaded into BloodHound itself and analyzed with Cypher   |
-| PMapper              | AWS IAM                                      | Builds and explores privilege escalation graphs from AWS IAM permissions | Made by NCC Group. Code updates on GitHub stopped in August 2024 |
-| Cartography          | Broad infrastructure: AWS / GCP / Okta / GitHub and more | A graph foundation that unifies assets and relationships (Neo4j / Cypher) | Originated at Lyft. Adopted as a CNCF Sandbox project in 2024    |
-| KubeHound            | Kubernetes                                   | Analysis specialized in attack paths within a cluster (JanusGraph / Gremlin) | Made by Datadog. Models container escape and RBAC escalation paths |
-| BloodHound OpenGraph | Any platform or in-house system              | An extension framework that ingests custom nodes and edges | Data beyond AD / Entra ID can also be analyzed together in BloodHound |
+| Tool / mechanism     | Main targets                                             | Role and characteristics of the graph foundation                             | Notes                                                                 |
+| :------------------- | :------------------------------------------------------- | :--------------------------------------------------------------------------- | :-------------------------------------------------------------------- |
+| AzureHound           | Microsoft Entra ID / Azure                               | A collector for BloodHound                                                   | Data is loaded into BloodHound itself and analyzed with Cypher        |
+| PMapper              | AWS IAM                                                  | Builds and explores privilege escalation graphs from AWS IAM permissions     | Made by NCC Group. Code updates on GitHub stopped in August 2024      |
+| Cartography          | Broad infrastructure: AWS / GCP / Okta / GitHub and more | A graph foundation that unifies assets and relationships (Neo4j / Cypher)    | Originated at Lyft. Adopted as a CNCF Sandbox project in 2024         |
+| KubeHound            | Kubernetes                                               | Analysis specialized in attack paths within a cluster (JanusGraph / Gremlin) | Made by Datadog. Models container escape and RBAC escalation paths    |
+| BloodHound OpenGraph | Any platform or in-house system                          | An extension framework that ingests custom nodes and edges                   | Data beyond AD / Entra ID can also be analyzed together in BloodHound |
 
 Looking further at the commercial space, the Security Graph offered by **CNAPP (Cloud-Native Application Protection Platform)** products such as Wiz is essentially an extension of the same idea. It integrates separate domains (cloud IAM, network exposure to the outside, vulnerabilities inside virtual machines and containers, and exposed secrets) into a single graph, bringing compound risks into relief, such as "a workload that is reachable from the internet, has a known critical vulnerability, and is assigned a highly privileged IAM role."
 
@@ -210,11 +210,11 @@ _EchoLeak attack flow (source: [Aim Labs](https://www.aim.security/), diagram as
 
 Viewed as a graph, this route forms the following chain.
 
-| Stage      | Nodes and edges                                                                                             |
-| ---------- | ----------------------------------------------------------------------------------------------------------- |
-| Intrusion  | The attacker's email (untrusted input) arrives in the victim's mailbox                                      |
-| Ingestion  | Triggered by the user's ordinary question, retrieval (RAG) brings that email into Copilot's context         |
-| Execution  | The model follows hidden instructions in the email and gathers confidential information from email and SharePoint |
+| Stage        | Nodes and edges                                                                                                                                   |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Intrusion    | The attacker's email (untrusted input) arrives in the victim's mailbox                                                                            |
+| Ingestion    | Triggered by the user's ordinary question, retrieval (RAG) brings that email into Copilot's context                                               |
+| Execution    | The model follows hidden instructions in the email and gathers confidential information from email and SharePoint                                 |
 | Exfiltration | The gathered information is embedded in the URL of a Markdown image and sent to the attacker's server via a Microsoft domain that the CSP allowed |
 
 In reality, evasions of the prompt injection classifier and of link redaction were also combined into the attack. The description here is simplified to focus on the chain of the route.

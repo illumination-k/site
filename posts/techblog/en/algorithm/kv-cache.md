@@ -143,12 +143,12 @@ For the first layer alone, the update formula above would suffice. By keeping $q
 
 We extend the small model used in the opening animation to 2 layers and compare the causal mask against bidirectional attention. For simplicity, the FFN and normalization are omitted and only residual connections are included, and the second layer uses the same weights as the first layer. We computed the second-layer Key $k_1^{(2)}$ at position 1 ("The"), once with input up to the 4th token and once after adding the 5th token.
 
-| Attention | Point in time | $k_1^{(2)}$ |
-| ------ | --------- | ----------------------------- |
-| Causal | 4 tokens | `(-0.81, -0.96, 0.08, -0.49)` |
-| Causal | 5 tokens | `(-0.81, -0.96, 0.08, -0.49)` |
-| Bidirectional | 4 tokens | `(0.43, -0.30, 0.58, -0.58)` |
-| Bidirectional | 5 tokens | `(0.64, -0.19, 0.55, -0.52)` |
+| Attention     | Point in time | $k_1^{(2)}$                   |
+| ------------- | ------------- | ----------------------------- |
+| Causal        | 4 tokens      | `(-0.81, -0.96, 0.08, -0.49)` |
+| Causal        | 5 tokens      | `(-0.81, -0.96, 0.08, -0.49)` |
+| Bidirectional | 4 tokens      | `(0.43, -0.30, 0.58, -0.58)`  |
+| Bidirectional | 5 tokens      | `(0.64, -0.19, 0.55, -0.52)`  |
 
 With the causal mask, the value stays the same even after the 5th token is added, while with bidirectional attention it changes. The first-layer $k_1^{(1)}$ is `(0.27, -0.49, 0.27, -0.35)` and does not change in either case. Even so, with bidirectional attention the value changes in the second layer.
 
@@ -164,10 +164,10 @@ In the small model from the opening animation, with a cache the k, v computation
 
 Let the model dimension be $d$, and compare the computation per layer at step $t$. Without a cache, the entire prefix of length $t$ is forwarded again. That requires $t$ copies of the per-token matrix multiplications, such as the projections and the FFN, and $O(t^2)$ attention score computations.
 
-|                  | Computation at step $t$ | Total for generating $n$ tokens |
-| ---------------- | ------------------- | --------------------- |
-| No cache   | $O(t d^2 + t^2 d)$  | $O(n^2 d^2 + n^3 d)$  |
-| With KV cache | $O(d^2 + t d)$      | $O(n d^2 + n^2 d)$    |
+|               | Computation at step $t$ | Total for generating $n$ tokens |
+| ------------- | ----------------------- | ------------------------------- |
+| No cache      | $O(t d^2 + t^2 d)$      | $O(n^2 d^2 + n^3 d)$            |
+| With KV cache | $O(d^2 + t d)$          | $O(n d^2 + n^2 d)$              |
 
 The cache eliminates the matrix multiplications for past tokens entirely. The $O(td)$ of attention, on the other hand, remains. A new token has to refer to all past tokens, so the longer the context, the slower generation becomes per token.
 

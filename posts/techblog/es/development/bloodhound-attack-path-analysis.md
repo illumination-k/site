@@ -49,13 +49,13 @@ Si se aíslan los elementos individuales y se miran como una lista, es posible q
 
 La esencia del análisis de rutas de ataque consiste en abstraer un entorno de TI complejo en tres elementos: «nodos (vértices)», «aristas (aristas dirigidas)» y «puntos finales (los objetivos que hay que proteger)». Con Active Directory como ejemplo, los nodos y aristas representativos se pueden organizar así:
 
-| Elemento | Ejemplos de tipos                      | Significado en el grafo                                                          |
-| :------- | :------------------------------------- | :------------------------------------------------------------------------------- |
-| Nodo     | User / Group / Computer / GPO / Domain | Sujeto que posee permisos, u objeto que puede ser controlado o comprometido      |
-| Arista   | `MemberOf`                             | Relación por la que la pertenencia a un grupo permite heredar los permisos de ese grupo |
-| Arista   | `AdminTo`                              | Relación por la que se poseen derechos de administrador local sobre el equipo de destino |
-| Arista   | `HasSession`                           | Relación por la que existe una sesión activa de un usuario en el equipo de destino |
-| Arista   | `GenericAll`                           | Relación por la que se posee control total sobre el objeto de destino            |
+| Elemento | Ejemplos de tipos                      | Significado en el grafo                                                                                                   |
+| :------- | :------------------------------------- | :------------------------------------------------------------------------------------------------------------------------ |
+| Nodo     | User / Group / Computer / GPO / Domain | Sujeto que posee permisos, u objeto que puede ser controlado o comprometido                                               |
+| Arista   | `MemberOf`                             | Relación por la que la pertenencia a un grupo permite heredar los permisos de ese grupo                                   |
+| Arista   | `AdminTo`                              | Relación por la que se poseen derechos de administrador local sobre el equipo de destino                                  |
+| Arista   | `HasSession`                           | Relación por la que existe una sesión activa de un usuario en el equipo de destino                                        |
+| Arista   | `GenericAll`                           | Relación por la que se posee control total sobre el objeto de destino                                                     |
 | Arista   | `WriteDacl`                            | Relación por la que se puede reescribir la lista de control de acceso (ACL) del destino y concederse permisos a uno mismo |
 
 Aquí es importante distinguir cómo se denominan las aristas. La gestión de vulnerabilidades habitual se centra en defectos de software como los CVE, pero las aristas de un grafo de rutas de ataque no representan los CVE en sí. Una arista representa «una relación de permisos o una transición de estado que un atacante puede aprovechar». Una mala configuración, una delegación excesiva o incluso una función legítima configurada exactamente como se pretendía se dibujan como arista si permiten que la intrusión avance hasta el siguiente nodo.
@@ -160,13 +160,13 @@ Si se eleva un nivel la abstracción de lo discutido hasta ahora, se observa que
 
 BloodHound es un buen ejemplo de este trío aplicado a Active Directory, pero la misma estructura se ha extendido también a los mundos de la nube y los contenedores. Al ordenar las herramientas y marcos de código abierto representativos, las diferencias se aprecian bien.
 
-| Herramienta / mecanismo | Objetivo principal                           | Función y características de la base de grafos             | Notas                                                              |
-| :---------------------- | :------------------------------------------- | :--------------------------------------------------------- | :----------------------------------------------------------------- |
-| AzureHound              | Microsoft Entra ID / Azure                   | Recopilador (Collector) para BloodHound                    | Los datos se incorporan a BloodHound y se analizan con Cypher      |
-| PMapper                 | AWS IAM                                      | Construye y explora grafos de escalada de privilegios a partir de los permisos de AWS IAM | De NCC Group. Las actualizaciones del código en GitHub se detuvieron en agosto de 2024 |
-| Cartography             | Infraestructura amplia: AWS / GCP / Okta / GitHub, entre otros | Base de grafos que integra activos y relaciones (Neo4j / Cypher) | Nacido en Lyft. Adoptado en 2024 como proyecto CNCF Sandbox        |
-| KubeHound               | Kubernetes                                   | Análisis especializado en rutas de ataque dentro de un clúster (JanusGraph / Gremlin) | De Datadog. Modela rutas de escape de contenedores y de escalada RBAC |
-| BloodHound OpenGraph    | Cualquier plataforma o sistema interno       | Marco de extensión que incorpora nodos y aristas personalizados | Permite analizar en BloodHound también datos ajenos a AD / Entra ID |
+| Herramienta / mecanismo | Objetivo principal                                             | Función y características de la base de grafos                                            | Notas                                                                                  |
+| :---------------------- | :------------------------------------------------------------- | :---------------------------------------------------------------------------------------- | :------------------------------------------------------------------------------------- |
+| AzureHound              | Microsoft Entra ID / Azure                                     | Recopilador (Collector) para BloodHound                                                   | Los datos se incorporan a BloodHound y se analizan con Cypher                          |
+| PMapper                 | AWS IAM                                                        | Construye y explora grafos de escalada de privilegios a partir de los permisos de AWS IAM | De NCC Group. Las actualizaciones del código en GitHub se detuvieron en agosto de 2024 |
+| Cartography             | Infraestructura amplia: AWS / GCP / Okta / GitHub, entre otros | Base de grafos que integra activos y relaciones (Neo4j / Cypher)                          | Nacido en Lyft. Adoptado en 2024 como proyecto CNCF Sandbox                            |
+| KubeHound               | Kubernetes                                                     | Análisis especializado en rutas de ataque dentro de un clúster (JanusGraph / Gremlin)     | De Datadog. Modela rutas de escape de contenedores y de escalada RBAC                  |
+| BloodHound OpenGraph    | Cualquier plataforma o sistema interno                         | Marco de extensión que incorpora nodos y aristas personalizados                           | Permite analizar en BloodHound también datos ajenos a AD / Entra ID                    |
 
 Si se mira además el ámbito comercial, el Security Graph que ofrecen las **CNAPP (Cloud-Native Application Protection Platform)**, como Wiz, se sitúa en esencia como una extensión de esta misma idea. Integra en un único grafo dominios separados (el IAM de la nube, el estado de exposición de la red al exterior, las vulnerabilidades dentro de máquinas virtuales y contenedores y la exposición de secretos) y pone de relieve riesgos compuestos, como «una carga de trabajo alcanzable desde internet, con una vulnerabilidad grave conocida y con un rol de IAM de altos privilegios asignado».
 
@@ -210,11 +210,11 @@ _Flujo de ataque de EchoLeak (fuente: [Aim Labs](https://www.aim.security/), dia
 
 Vista como un grafo, esta ruta forma la siguiente cadena:
 
-| Etapa       | Nodos y aristas                                                                                               |
-| ----------- | ------------------------------------------------------------------------------------------------------------- |
-| Intrusión   | El correo del atacante (entrada no confiable) llega al buzón de la víctima                                    |
-| Ingesta     | A raíz de una pregunta normal del usuario, la búsqueda (RAG) incorpora ese correo al contexto de Copilot      |
-| Ejecución   | El modelo ejecuta las instrucciones ocultas del correo y reúne información confidencial de correos y SharePoint |
+| Etapa        | Nodos y aristas                                                                                                                                                 |
+| ------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Intrusión    | El correo del atacante (entrada no confiable) llega al buzón de la víctima                                                                                      |
+| Ingesta      | A raíz de una pregunta normal del usuario, la búsqueda (RAG) incorpora ese correo al contexto de Copilot                                                        |
+| Ejecución    | El modelo ejecuta las instrucciones ocultas del correo y reúne información confidencial de correos y SharePoint                                                 |
 | Exfiltración | La información reunida se incrusta en la URL de una imagen Markdown y se envía al servidor del atacante a través de un dominio de Microsoft que la CSP permitía |
 
 En realidad también se combinaban evasiones del clasificador de inyección de prompts y del tratamiento de ocultación de enlaces. Aquí se ha simplificado para centrarse en la cadena de la ruta.
