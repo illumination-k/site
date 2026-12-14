@@ -7,6 +7,7 @@ import type { RunOptions } from "@mdx-js/mdx";
 import { runSync } from "@mdx-js/mdx";
 import * as runtime from "react/jsx-runtime";
 
+import { AgentApprovalDiagramIsland } from "./AgentApprovalDiagramIsland";
 import { AttackPathGraphIsland } from "./AttackPathGraphIsland";
 import { CmpTreeIsland } from "./CmpTreeIsland";
 import { CodeBlock } from "./CodeBlock";
@@ -354,6 +355,7 @@ export default function MdView({ compiledMarkdown }: MdViewProps) {
           S7,
           T7,
           Me,
+          AgentApprovalDiagram: AgentApprovalDiagramIsland,
           AttackPathGraph: AttackPathGraphIsland,
           CmpTree: CmpTreeIsland,
           IdealSandboxDiagram: IdealSandboxDiagramIsland,
