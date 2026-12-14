@@ -191,6 +191,55 @@ BloodHoundはこの3つ組をActive Directoryに対して実装した好例で�
 
 もし手元で攻撃パス分析の感覚を掴みたい場合は、本番環境ではなく専用の再現環境を使うのが安全です。Active Directoryの学習・検証用としては、Orange Cyberdefenseが公開している複数ドメイン構成の脆弱なラボ環境 **GOAD（Game of Active Directory）** があります。また、空の検証用ADに実運用さながらの複雑なユーザー・グループ・ACL構造を自動生成してくれる **BadBlood** もよく使われます。隔離された仮想環境で実際に収集からCypherクエリ、パス遮断の確認までを一通り試すと、グラフの見え方が一気に腑に落ちます。
 
+## AIエージェントの攻撃パス: 実例と設計
+
+### 実例で読む: EchoLeakの攻撃パス
+
+2025年に公表されたEchoLeak（CVE-2025-32711）は、AIエージェントの攻撃パスが実際のインシデントとなった代表例です。Microsoft 365 Copilotに対するゼロクリックのプロンプトインジェクションで、Aim Labsが発見し、Microsoftがサーバー側の修正で対応しました。
+
+この経路をグラフとして見ると、次の連鎖になっています。
+
+| 段階     | ノードとエッジ                                                                                              |
+| -------- | ----------------------------------------------------------------------------------------------------------- |
+| 侵入     | 攻撃者のメール（信頼できない入力）が被害者のメールボックスに届く                                            |
+| 取り込み | ユーザーの通常の質問をきっかけに、検索（RAG）がそのメールをCopilotのコンテキストに取り込む                  |
+| 実行     | モデルがメール内の隠れた指示を実行し、メールやSharePointの機密情報を集める                                  |
+| 流出     | 集めた情報をMarkdown画像のURLに埋め込み、CSPで許可されていたMicrosoftのドメイン経由で攻撃者のサーバーへ送る |
+
+実際には、プロンプトインジェクション分類器やリンクの伏せ字処理の回避も組み合わさっています。ここでは経路の連鎖に絞って単純化しています。
+
+個々の要素はどれも正規の機能です。メールを取り込むこと、社内文書を検索すること、画像を表示することは、Copilotの有用性そのものです。問題は、この3つが1つのセッションにそろい、攻撃者の入力から機密情報を経て外部送信に至るまで、一続きのパスが成立した点にあります。
+
+Simon Willisonはこの組み合わせを **lethal trifecta**（致命的な3点セット）と呼びました。非公開データへのアクセス、信頼できないコンテンツへの曝露、外部と通信する能力の3つです。MetaのAgents Rule of Twoはこれを設計規則に落とし込んだものです。ただし3つ目の性質は外部通信より広く、「状態を変更するか、外部と通信するか」を指します。基本の要求は、1つのセッションでは性質を最大2つまでにとどめることです。3つすべてが必要な場合は、人間の承認のような信頼できる検証を挟み、自律的に動作させないことを求めています。グラフの言葉で言い換えると、3つがそろうパスには検証というchoke pointを置く、という形です。
+
+### Alloyで「承認を迂回できない」ことを設計時に確かめる
+
+この要求は、運用時のグラフ探索ではなく、設計時のモデルで事前に確かめられます。先に紹介したAlloyの例をエージェント向けに変えると、コンポーネント間で影響が到達する関係 `canFlow` に対して、「承認コンポーネントを除いたグラフでは、信頼できない入力元から外部送信先へ到達できない」という主張になります。
+
+```alloy
+sig Component {
+  canFlow: set Component
+}
+sig UntrustedSource in Component {}
+sig ExternalSink in Component {}
+one sig Approval in Component {}
+
+// 承認を経由しない遷移だけを残した関係
+fun stepWithoutApproval: Component -> Component {
+  canFlow - (Component -> Approval) - (Approval -> Component)
+}
+
+assert noBypass {
+  no s: UntrustedSource, t: ExternalSink |
+    t in s.^stepWithoutApproval
+}
+check noBypass for 8
+```
+
+設計がこの主張を満たさない場合、Alloyは反例として迂回経路の構成を返します。それがそのまま、実装前に見つかった攻撃パスです。逆に、スコープ内で反例がなければ、「承認を経由せずに外部へ届く経路は存在しない」という有界な保証が得られます。なお、この主張が確かめるのはグラフの構造だけです。承認が実際に誤った要求を拒否できるかどうかは、承認の仕組み自体の正しさに依存します。
+
+BloodHound型の探索が「実環境にパスがあるか」を運用時に洗い出すのに対して、この使い方は「パスが成立しない設計になっているか」を設計時に確かめるものです。エージェントのツール権限やセッションの分割は実装前に決まることが多いため、攻撃パス分析は設計時と運用時の両方を行き来する形が向いています。
+
 ## 意見: AIエージェント時代のグラフ
 
 この章は、ここまでの整理を踏まえた筆者個人の意見・考察として述べます。
@@ -216,6 +265,9 @@ BloodHoundに代表されるADの攻撃パス分析から、クラウドやKuber
 - Ou, X. et al. "MulVAL: A Logic-based Network Security Analyzer", USENIX Security Symposium, 2005
 - [BloodHound Documentation (SpecterOps)](https://bloodhound.specterops.io/)
 - [Alloy Tools](https://alloytools.org/)
+- [CVE-2025-32711 (Microsoft Security Update Guide)](https://msrc.microsoft.com/update-guide/vulnerability/CVE-2025-32711)
+- [The lethal trifecta for AI agents (Simon Willison)](https://simonwillison.net/2025/Jun/16/the-lethal-trifecta/)
+- [Agents Rule of Two (Meta AI)](https://ai.meta.com/blog/agents-rule-of-two/)
 - [SpecterOps/AzureHound (GitHub)](https://github.com/SpecterOps/AzureHound)
 - [SpecterOps 公式サイト](https://specterops.io/)
 - [SpecterOps/BloodHound (GitHub)](https://github.com/SpecterOps/BloodHound)
