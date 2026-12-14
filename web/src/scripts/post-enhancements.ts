@@ -75,6 +75,10 @@ function setUpImageZoom() {
  * Each component is loaded only when its marker is on the page.
  */
 const ISLANDS: Record<string, () => Promise<import("react").ComponentType>> = {
+  "attack-path-graph": () =>
+    import("@/features/articles/components/Post/AttackPathGraph").then(
+      (m) => m.AttackPathGraph,
+    ),
   "cmp-tree": () =>
     import("@/features/articles/components/Post/CmpTree").then(
       (m) => m.CmpTree,

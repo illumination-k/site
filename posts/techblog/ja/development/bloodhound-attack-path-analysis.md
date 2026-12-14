@@ -38,14 +38,7 @@ updated_at: 2026-12-14
 
 たとえば次のような連鎖を考えてみます。ヘルプデスク担当の一般ユーザー `alice` は、`HelpDesk` グループに所属しています。このグループは社内端末 `WKSTN-01` のローカル管理者権限を持っており、たまたまその端末に運用アカウント `ops_admin` のセッションが残っていました。さらに `ops_admin` には、デプロイ用アカウント `svc_deploy` に対するフルコントロール権限（`GenericAll`）が付与されており、`svc_deploy` は `Domain Admins` に所属していたとします。
 
-```mermaid
-flowchart TD
-  U1["User: alice (一般ユーザー)"] -->|MemberOf| G1["Group: HelpDesk"]
-  G1 -->|AdminTo| C1["Computer: WKSTN-01"]
-  C1 -->|HasSession| U2["User: ops_admin"]
-  U2 -->|GenericAll| U3["User: svc_deploy"]
-  U3 -->|MemberOf| G2["Group: Domain Admins"]
-```
+<AttackPathGraph />
 
 個別の要素だけを切り出してリストで眺めると、どれも直ちに「重大な脆弱性」には見えないかもしれません。ヘルプデスクが端末のローカル管理者であること自体はよくある運用ですし、特定の運用アカウントがサービスアカウントを管理できる設定も引き継ぎの過程で残りがちです。しかしグラフとしてつなげてみると、`alice` の端末がフィッシングなどで侵害された瞬間に、5ホップでドメイン全体が掌握されうる構造が浮かび上がります。
 
