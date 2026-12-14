@@ -3,6 +3,8 @@ import { useEffect, useRef, useState } from "react";
 
 import { css, cx } from "@/styled-system/css";
 
+import type { Lang } from "./lang";
+
 /**
  * IdealSandboxDiagram — 「痩せるハーネス、太るサンドボックス」記事用の
  * インタラクティブな SVG 図。
@@ -600,6 +602,299 @@ export function scenarioFrame(
   return { step, waiting, ticks, dots };
 }
 
+/* ------------------------------------------------------------------ */
+/* 多言語表示（ja は DOMAINS / ELEMENTS / SCENARIOS がそのまま既定）         */
+/* ------------------------------------------------------------------ */
+
+const DOMAIN_TEXT: Record<
+  Exclude<Lang, "ja">,
+  Record<DomainId, Omit<DomainInfo, "id">>
+> = {
+  en: {
+    filesystem: {
+      label: "File system",
+      decides: "The read/write scope of the file system.",
+      mechanism:
+        "OS, kernel and VM isolation mechanisms such as Seatbelt, bubblewrap, Landlock LSM, gVisor and microVMs.",
+      status:
+        "Write isolation is progressing, centred on the working directory, while some products still default to broad read access.",
+    },
+    network: {
+      label: "Network",
+      decides: "Which network destinations can be reached.",
+      mechanism:
+        "Block direct egress and verify allowed domains through a proxy, or restrict traffic at the kernel level.",
+      status:
+        "Deny-by-default plus explicit domain allowlists are becoming established.",
+    },
+    credentials: {
+      label: "Credentials",
+      decides: "Whether the model holds credentials.",
+      mechanism:
+        "A broker or egress gateway placed outside the sandbox injects the credentials at communication time.",
+      status:
+        "Local CLIs tend to sit next to environment variables and local file references, while platform implementations that keep no credentials inside are also appearing.",
+    },
+    resources: {
+      label: "Time, resources and state",
+      decides: "Timeouts, resource limits, and whether rollback is possible.",
+      mechanism:
+        "Host-side enforcement of limits, environment snapshots and restore, and lifecycle management via pause/resume.",
+      status:
+        "With local CLIs this is mostly harness-side functionality, and platforms are starting to take it over.",
+    },
+    record: {
+      label: "Record",
+      decides: "Where to keep the record of what happened.",
+      mechanism:
+        "An immutable log on the host side / externally, separated from the working history.",
+      status:
+        "Storing records in local files, which can be deleted or stopped, is still the norm, so splitting this out as an external immutable log is an open design topic.",
+    },
+    approval: {
+      label: "Approval",
+      decides:
+        "Who approves operations that cross the static isolation boundary.",
+      mechanism:
+        "An approval gate separated from the editable history, and verification of the approval state.",
+      status:
+        "This still lives in harness-side approval policies and permission modes; setups like Codex separate the sandbox configuration from the approval policy.",
+    },
+  },
+  es: {
+    filesystem: {
+      label: "Sistema de archivos",
+      decides: "El ámbito de lectura y escritura del sistema de archivos.",
+      mechanism:
+        "Mecanismos de aislamiento de SO, kernel y VM como Seatbelt, bubblewrap, Landlock LSM, gVisor y microVM.",
+      status:
+        "El aislamiento de escritura avanza centrado en el directorio de trabajo, mientras que algunos productos siguen teniendo por defecto un acceso de lectura amplio.",
+    },
+    network: {
+      label: "Red",
+      decides: "A qué destinos de red se puede llegar.",
+      mechanism:
+        "Bloquear la salida directa y verificar los dominios permitidos mediante un proxy, o restringir el tráfico a nivel de kernel.",
+      status:
+        "El rechazo por defecto junto con la autorización explícita de dominios se está consolidando.",
+    },
+    credentials: {
+      label: "Credenciales",
+      decides: "Si el modelo conserva credenciales.",
+      mechanism:
+        "Un broker o egress gateway situado fuera del sandbox inyecta la información de autenticación al comunicarse.",
+      status:
+        "En las CLI locales es fácil quedar junto a variables de entorno y referencias a archivos locales, mientras que también aparecen implementaciones de plataforma que no guardan credenciales en el interior.",
+    },
+    resources: {
+      label: "Tiempo, recursos y estado",
+      decides:
+        "Los tiempos límite, los límites de recursos y si es posible revertir.",
+      mechanism:
+        "Imposición de límites desde el lado del host, instantáneas y restauración del entorno, y gestión del ciclo de vida con pause/resume.",
+      status:
+        "En las CLI locales se centra en funciones del lado del harness, y el lado de la plataforma está empezando a asumirlo.",
+    },
+    record: {
+      label: "Registro",
+      decides: "Dónde guardar el registro de lo que ocurrió.",
+      mechanism:
+        "Un registro inmutable en el lado del host o externo, separado del historial de trabajo.",
+      status:
+        "Lo habitual sigue siendo guardarlo en archivos locales, que se pueden borrar o detener, así que separarlo como registro externo inmutable es un tema de diseño pendiente.",
+    },
+    approval: {
+      label: "Aprobación",
+      decides:
+        "Quién aprueba las operaciones que cruzan el límite de aislamiento estático.",
+      mechanism:
+        "Una puerta de aprobación separada del historial editable y la verificación del estado de aprobación.",
+      status:
+        "Sigue estando en las políticas de aprobación y los modos de permiso del lado del harness; también hay configuraciones como la de Codex, que separa la configuración del sandbox de la política de aprobación.",
+    },
+  },
+};
+
+const ELEMENT_LINES: Record<Exclude<Lang, "ja">, Record<string, string[]>> = {
+  en: {
+    model: ["Model + thin harness", "(bash / meter)"],
+    workspace: ["Workspace (FS)"],
+    transcript: ["Working transcript"],
+    gateway: ["egress gateway /", "broker"],
+    proxy: ["Network", "allowlist / proxy"],
+    approval: ["Approval gate"],
+    log: ["Immutable log", "(host side)"],
+    lifecycle: ["Lifecycle management", "(snapshot / pause / resume)"],
+    limits: ["Resource limits", "(time, tokens, budget)"],
+  },
+  es: {
+    model: ["Modelo + harness ligero", "(bash / medidor)"],
+    workspace: ["Área de trabajo (FS)"],
+    transcript: ["Transcript de trabajo"],
+    gateway: ["egress gateway /", "broker"],
+    proxy: ["Red", "lista de permitidos / proxy"],
+    approval: ["Puerta de aprobación"],
+    log: ["Registro inmutable", "(lado del host)"],
+    lifecycle: ["Gestión del ciclo de vida", "(instantánea / pause / resume)"],
+    limits: ["Límites de recursos", "(tiempo, tokens, presupuesto)"],
+  },
+};
+
+const SCENARIO_TEXT: Record<
+  Exclude<Lang, "ja">,
+  Record<ScenarioId, { label: string; steps: string[] }>
+> = {
+  en: {
+    execute: {
+      label: "Normal execution",
+      steps: [
+        "The model sends a request from bash",
+        "The egress gateway injects the credentials",
+        "It reaches the external API, and the result returns to the model",
+      ],
+    },
+    "approval-flow": {
+      label: "Operation needing approval",
+      steps: [
+        "The operation crossing the boundary reaches the approval gate",
+        "It stops, waiting for approval",
+        "Once approved, it passes through",
+      ],
+    },
+    "record-flow": {
+      label: "Record",
+      steps: [
+        "A copy of the working transcript is sent to the host side",
+        "It is appended to the immutable log",
+        "Even if the original transcript is edited, the log does not change",
+      ],
+    },
+    "pause-resume": {
+      label: "pause / resume",
+      steps: [
+        "Take a snapshot of the workspace",
+        "Move it aside to lifecycle management (pause)",
+        "Restore it and resume the work (resume)",
+      ],
+    },
+  },
+  es: {
+    execute: {
+      label: "Ejecución normal",
+      steps: [
+        "El modelo envía una solicitud desde bash",
+        "El egress gateway inyecta las credenciales",
+        "Llega a la API externa y el resultado vuelve al modelo",
+      ],
+    },
+    "approval-flow": {
+      label: "Operación que requiere aprobación",
+      steps: [
+        "La operación que cruza el límite llega a la puerta de aprobación",
+        "Se detiene a la espera de aprobación",
+        "Cuando se aprueba, pasa",
+      ],
+    },
+    "record-flow": {
+      label: "Registro",
+      steps: [
+        "Se envía una copia del transcript de trabajo al lado del host",
+        "Se añade al registro inmutable",
+        "Aunque se edite el transcript original, el registro no cambia",
+      ],
+    },
+    "pause-resume": {
+      label: "pause / resume",
+      steps: [
+        "Se toma una instantánea del área de trabajo",
+        "Se aparta a la gestión del ciclo de vida (pause)",
+        "Se restaura y se reanuda el trabajo (resume)",
+      ],
+    },
+  },
+};
+
+function domainsFor(lang: Lang): readonly DomainInfo[] {
+  if (lang === "ja") return DOMAINS;
+  const text = DOMAIN_TEXT[lang];
+  return DOMAINS.map((d) => ({ id: d.id, ...text[d.id] }));
+}
+
+function elementsFor(lang: Lang): readonly ElementInfo[] {
+  if (lang === "ja") return ELEMENTS;
+  const lines = ELEMENT_LINES[lang];
+  return ELEMENTS.map((el) => ({ ...el, lines: lines[el.id] ?? el.lines }));
+}
+
+function scenariosFor(lang: Lang): readonly ScenarioInfo[] {
+  if (lang === "ja") return SCENARIOS;
+  const text = SCENARIO_TEXT[lang];
+  return SCENARIOS.map((sc) => ({ ...sc, ...text[sc.id] }));
+}
+
+function scenarioByIdFor(lang: Lang, id: ScenarioId): ScenarioInfo {
+  const found = scenariosFor(lang).find((s) => s.id === id);
+  if (!found) throw new Error(`unknown scenario: ${id}`);
+  return found;
+}
+
+const STRINGS = {
+  ja: {
+    domainGroupAria: "領域の選択",
+    scenarioGroupAria: "シナリオの選択",
+    flowLabel: "流れを見る:",
+    scenarioAriaPrefix: "シナリオ: ",
+    svgAria: "理想の sandbox 像の図",
+    host: "ホスト",
+    noCredentialsInside: "内側に資格情報を置かない",
+    external: "外部",
+    externalSub: "（API・Web）",
+    credentialsNote: "資格情報は境界の外側で注入",
+    waiting: "承認待ち",
+    decidesLabel: "決めること",
+    mechanismLabel: "執行の仕組み",
+    statusLabel: "現状",
+    guide:
+      "領域を選ぶと、その領域で「何を決めるか」「執行の仕組み」「現状」が表示されます。",
+  },
+  en: {
+    domainGroupAria: "Select a domain",
+    scenarioGroupAria: "Select a scenario",
+    flowLabel: "Watch the flow:",
+    scenarioAriaPrefix: "Scenario: ",
+    svgAria: "Diagram of the ideal sandbox",
+    host: "Host",
+    noCredentialsInside: "No credentials are placed inside",
+    external: "External",
+    externalSub: "(API / Web)",
+    credentialsNote: "Credentials are injected outside the boundary",
+    waiting: "Waiting for approval",
+    decidesLabel: "What to decide",
+    mechanismLabel: "Enforcement mechanism",
+    statusLabel: "Current state",
+    guide:
+      "Select a domain to see what to decide, the enforcement mechanism, and the current state for that domain.",
+  },
+  es: {
+    domainGroupAria: "Selección de ámbito",
+    scenarioGroupAria: "Selección de escenario",
+    flowLabel: "Ver el flujo:",
+    scenarioAriaPrefix: "Escenario: ",
+    svgAria: "Diagrama del sandbox ideal",
+    host: "Host",
+    noCredentialsInside: "No se colocan credenciales en el interior",
+    external: "Externo",
+    externalSub: "(API / Web)",
+    credentialsNote: "Las credenciales se inyectan fuera del límite",
+    waiting: "Esperando aprobación",
+    decidesLabel: "Qué decidir",
+    mechanismLabel: "Mecanismo de ejecución",
+    statusLabel: "Estado actual",
+    guide:
+      "Al seleccionar un ámbito se muestra qué decidir en ese ámbito, el mecanismo de ejecución y el estado actual.",
+  },
+} as const;
+
 export type MotionMode = "animated" | "reduced";
 
 const REDUCED_MOTION_QUERY = "(prefers-reduced-motion: reduce)";
@@ -898,7 +1193,11 @@ interface FrameState {
 
 const INITIAL_FRAME: FrameState = { step: 0, waiting: false, ticks: 0 };
 
-export function IdealSandboxDiagram() {
+export function IdealSandboxDiagram({ lang = "ja" }: { lang?: Lang }) {
+  const t = STRINGS[lang];
+  const domains = domainsFor(lang);
+  const elements = elementsFor(lang);
+  const scenarios = scenariosFor(lang);
   const [selected, setSelected] = useState<DomainId | null>(null);
   const [scenarioId, setScenarioId] = useState<ScenarioId | null>(null);
   // SSR とハイドレーションを一致させるため初期値は animated とし、マウント後に判定する。
@@ -951,7 +1250,7 @@ export function IdealSandboxDiagram() {
     return () => io.disconnect();
   }, []);
 
-  const scenario = scenarioId ? scenarioById(scenarioId) : null;
+  const scenario = scenarioId ? scenarioByIdFor(lang, scenarioId) : null;
   const animated = motion === "animated";
   const playing = scenario !== null && animated && inView;
 
@@ -961,7 +1260,7 @@ export function IdealSandboxDiagram() {
   useEffect(() => {
     if (!playing || scenarioId === null) return;
     if (typeof window.requestAnimationFrame !== "function") return;
-    const current = scenarioById(scenarioId);
+    const current = scenarioByIdFor(lang, scenarioId);
     let raf = 0;
     let last: number | null = null;
     const tick = (now: number) => {
@@ -990,9 +1289,9 @@ export function IdealSandboxDiagram() {
     };
     raf = window.requestAnimationFrame(tick);
     return () => window.cancelAnimationFrame(raf);
-  }, [playing, scenarioId]);
+  }, [playing, scenarioId, lang]);
 
-  const info = DOMAINS.find((d) => d.id === selected) ?? null;
+  const info = domains.find((d) => d.id === selected) ?? null;
   const highlightedIds = new Set(
     scenarioId
       ? elementsForScenario(scenarioId)
@@ -1004,12 +1303,12 @@ export function IdealSandboxDiagram() {
   const waiting = scenario !== null && animated && frame.waiting;
   const ticks = scenario?.arrivalAt !== undefined && animated ? frame.ticks : 0;
 
-  const gateway = ELEMENTS.find((e) => e.id === "gateway");
-  const proxy = ELEMENTS.find((e) => e.id === "proxy");
-  const approval = ELEMENTS.find((e) => e.id === "approval");
-  const model = ELEMENTS.find((e) => e.id === "model");
-  const transcript = ELEMENTS.find((e) => e.id === "transcript");
-  const log = ELEMENTS.find((e) => e.id === "log");
+  const gateway = elements.find((e) => e.id === "gateway");
+  const proxy = elements.find((e) => e.id === "proxy");
+  const approval = elements.find((e) => e.id === "approval");
+  const model = elements.find((e) => e.id === "model");
+  const transcript = elements.find((e) => e.id === "transcript");
+  const log = elements.find((e) => e.id === "log");
 
   return (
     <div
@@ -1020,8 +1319,8 @@ export function IdealSandboxDiagram() {
       data-motion={motion}
       data-playing={playing ? "true" : "false"}
     >
-      <div className={chipRow} role="group" aria-label="領域の選択">
-        {DOMAINS.map((d) => (
+      <div className={chipRow} role="group" aria-label={t.domainGroupAria}>
+        {domains.map((d) => (
           <button
             key={d.id}
             type="button"
@@ -1035,17 +1334,17 @@ export function IdealSandboxDiagram() {
         ))}
       </div>
 
-      <div className={chipRow} role="group" aria-label="シナリオの選択">
+      <div className={chipRow} role="group" aria-label={t.scenarioGroupAria}>
         <span className={scenarioRowLabel} aria-hidden="true">
-          流れを見る:
+          {t.flowLabel}
         </span>
-        {SCENARIOS.map((s) => (
+        {scenarios.map((s) => (
           <button
             key={s.id}
             type="button"
             aria-pressed={s.id === scenarioId}
             // 「記録」は領域チップと同名なので、アクセシブル名で区別する。
-            aria-label={`シナリオ: ${s.label}`}
+            aria-label={`${t.scenarioAriaPrefix}${s.label}`}
             data-scenario={s.id}
             className={s.id === scenarioId ? chipActive : chip}
             onClick={() => toggleScenario(s.id)}
@@ -1059,7 +1358,7 @@ export function IdealSandboxDiagram() {
         className={svgStyle}
         viewBox={`0 0 ${VIEW_W} ${VIEW_H}`}
         role="group"
-        aria-label="理想の sandbox 像の図"
+        aria-label={t.svgAria}
       >
         <defs>
           <marker
@@ -1085,7 +1384,7 @@ export function IdealSandboxDiagram() {
           className={hostRect}
         />
         <text x={HOST.x + 14} y={HOST.y + 24} className={regionLabel}>
-          ホスト
+          {t.host}
         </text>
 
         {/* sandbox 境界（点線） */}
@@ -1101,7 +1400,7 @@ export function IdealSandboxDiagram() {
           sandbox
         </text>
         <text x={SANDBOX.x + 12} y={SANDBOX.y + 222} className={noteText}>
-          内側に資格情報を置かない
+          {t.noCredentialsInside}
         </text>
 
         {/* 外部（API・Web） */}
@@ -1120,14 +1419,14 @@ export function IdealSandboxDiagram() {
           className={regionLabel}
         >
           <tspan x={EXTERNAL.x + EXTERNAL.w / 2} dy="-0.4em">
-            外部
+            {t.external}
           </tspan>
           <tspan
             x={EXTERNAL.x + EXTERNAL.w / 2}
             dy="1.4em"
             className={noteText}
           >
-            （API・Web）
+            {t.externalSub}
           </tspan>
         </text>
 
@@ -1175,7 +1474,7 @@ export function IdealSandboxDiagram() {
               textAnchor="middle"
               className={noteText}
             >
-              資格情報は境界の外側で注入
+              {t.credentialsNote}
             </text>
           </g>
         )}
@@ -1189,7 +1488,7 @@ export function IdealSandboxDiagram() {
           />
         )}
 
-        {ELEMENTS.map((el) => {
+        {elements.map((el) => {
           const highlighted = highlightedIds.has(el.id);
           const dimmed = anySelected && el.domain !== null && !highlighted;
           return (
@@ -1245,7 +1544,7 @@ export function IdealSandboxDiagram() {
             className={waitingText}
             data-waiting-label="true"
           >
-            承認待ち
+            {t.waiting}
           </text>
         )}
 
@@ -1288,18 +1587,16 @@ export function IdealSandboxDiagram() {
           <>
             <p className={css({ fontWeight: "bold", my: 1 })}>{info.label}</p>
             <dl className={dl}>
-              <dt>決めること</dt>
+              <dt>{t.decidesLabel}</dt>
               <dd>{info.decides}</dd>
-              <dt>執行の仕組み</dt>
+              <dt>{t.mechanismLabel}</dt>
               <dd>{info.mechanism}</dd>
-              <dt>現状</dt>
+              <dt>{t.statusLabel}</dt>
               <dd>{info.status}</dd>
             </dl>
           </>
         ) : (
-          <p className={css({ my: 1, color: "text.secondary" })}>
-            領域を選ぶと、その領域で「何を決めるか」「執行の仕組み」「現状」が表示されます。
-          </p>
+          <p className={css({ my: 1, color: "text.secondary" })}>{t.guide}</p>
         )}
       </div>
     </div>

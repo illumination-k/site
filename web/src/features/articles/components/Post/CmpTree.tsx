@@ -2,6 +2,8 @@ import { useMemo, useState } from "react";
 
 import { css } from "@/styled-system/css";
 
+import type { Lang } from "./lang";
+
 /**
  * CmpTree — Huxley-Gödel Machine の記事用インタラクティブ可視化。
  *
@@ -102,6 +104,112 @@ const SCENARIOS: Scenario[] = [
     },
   },
 ];
+
+// ---- 多言語表示（ja は SCENARIOS と下の既定文がそのまま）----
+
+const SCENARIO_TEXT: Record<
+  Exclude<Lang, "ja">,
+  Record<string, { name: string; description: string; rootLabel: string }>
+> = {
+  en: {
+    mismatch: {
+      name: "Mismatch scenario",
+      description:
+        "The high-scoring lineage B stalls in its descendants, while the strongest descendant emerges from the low-scoring lineage C. A typical case where individual scores and self-improvement ability diverge.",
+      rootLabel: "A (initial)",
+    },
+    aligned: {
+      name: "Aligned scenario",
+      description:
+        "The high-scoring lineage produces the best descendant as-is. Individual scores and CMP agree, and both policies pick the same node.",
+      rootLabel: "A (initial)",
+    },
+  },
+  es: {
+    mismatch: {
+      name: "Escenario de desajuste",
+      description:
+        "El linaje B, de puntuación alta, se estanca en sus descendientes, mientras que el descendiente más fuerte surge del linaje C, de puntuación baja. Un caso típico en el que la puntuación individual y la capacidad de automejora divergen.",
+      rootLabel: "A (inicial)",
+    },
+    aligned: {
+      name: "Escenario alineado",
+      description:
+        "El linaje de puntuación alta produce tal cual el mejor descendiente. La puntuación individual y el CMP coinciden, y ambas políticas eligen el mismo nodo.",
+      rootLabel: "A (inicial)",
+    },
+  },
+};
+
+function scenariosFor(lang: Lang): Scenario[] {
+  if (lang === "ja") return SCENARIOS;
+  const text = SCENARIO_TEXT[lang];
+  return SCENARIOS.map((sc) => {
+    const tr = text[sc.key];
+    if (!tr) return sc;
+    const root = cloneTree(sc.root);
+    root.label = tr.rootLabel;
+    return { ...sc, name: tr.name, description: tr.description, root };
+  });
+}
+
+const STRINGS = {
+  ja: {
+    showPotential: "子孫の到達点（CMP の中身）を表示",
+    svgAria: "自己改善エージェントのツリーと、DGM 流・HGM 流が選ぶノード",
+    legendDgm: "DGM 流が選ぶ（個体スコア最大）",
+    legendHgm: "HGM 流が選ぶ（CMP 最大）",
+    legendUnderrated: "⚠️ 過小評価（低スコアだが clade は有望）",
+    legendPotential: "薄いノード = 投資して初めて現れる子孫",
+    hint: "ヒント: ノード（濃い色 = 既知のエージェント）をクリックするとスコアを編集できます。",
+    dgmTitle: "DGM 流（性能ベース）",
+    hgmTitle: "HGM 流（CMP ベース）",
+    regretTitle: "到達点の差（リグレット）",
+    bestReach: "この系統の最良到達点",
+    regretPositive: "性能だけを見る DGM 流は、有望な系統を取り逃している。",
+    regretZero: "個体スコアと CMP が整合し、両ポリシーの結論は一致。",
+  },
+  en: {
+    showPotential: "Show descendants' reach (what CMP contains)",
+    svgAria:
+      "Tree of self-improving agents and the nodes picked by the DGM-style and HGM-style policies",
+    legendDgm: "Picked by DGM-style (highest individual score)",
+    legendHgm: "Picked by HGM-style (highest CMP)",
+    legendUnderrated: "⚠️ Underrated (low score, but a promising clade)",
+    legendPotential:
+      "Faded nodes = descendants that appear only if invested in",
+    hint: "Hint: click a node (dark = a known agent) to edit its score.",
+    dgmTitle: "DGM-style (performance-based)",
+    hgmTitle: "HGM-style (CMP-based)",
+    regretTitle: "Reach gap (regret)",
+    bestReach: "Best reach of this lineage",
+    regretPositive:
+      "The DGM-style policy, which only looks at performance, is missing a promising lineage.",
+    regretZero:
+      "Individual scores and CMP are aligned, and both policies reach the same conclusion.",
+  },
+  es: {
+    showPotential:
+      "Mostrar el alcance de los descendientes (el contenido del CMP)",
+    svgAria:
+      "Árbol de agentes que se automejoran y los nodos que eligen las políticas de tipo DGM y de tipo HGM",
+    legendDgm: "Elegido por el tipo DGM (mayor puntuación individual)",
+    legendHgm: "Elegido por el tipo HGM (mayor CMP)",
+    legendUnderrated:
+      "⚠️ Infravalorado (puntuación baja, pero un clade prometedor)",
+    legendPotential:
+      "Nodos atenuados = descendientes que solo aparecen si se invierte en ellos",
+    hint: "Consejo: haz clic en un nodo (oscuro = un agente conocido) para editar su puntuación.",
+    dgmTitle: "Tipo DGM (basado en el rendimiento)",
+    hgmTitle: "Tipo HGM (basado en el CMP)",
+    regretTitle: "Diferencia de alcance (regret)",
+    bestReach: "Mejor alcance de este linaje",
+    regretPositive:
+      "La política de tipo DGM, que solo mira el rendimiento, está dejando escapar un linaje prometedor.",
+    regretZero:
+      "La puntuación individual y el CMP están alineados, y ambas políticas llegan a la misma conclusión.",
+  },
+} as const;
 
 // ---- ツリー操作のヘルパー（純粋関数）----
 
@@ -287,22 +395,24 @@ const legendItem = css({
 
 const fmt = (v: number) => v.toFixed(2);
 
-export function CmpTree() {
-  const [scenarioKey, setScenarioKey] = useState(SCENARIOS[0].key);
+export function CmpTree({ lang = "ja" }: { lang?: Lang }) {
+  const t = STRINGS[lang];
+  const scenarios = scenariosFor(lang);
+  const [scenarioKey, setScenarioKey] = useState(scenarios[0].key);
   const [tree, setTree] = useState<TreeNode>(() =>
-    cloneTree(SCENARIOS[0].root),
+    cloneTree(scenarios[0].root),
   );
   const [showPotential, setShowPotential] = useState(true);
   const [selectedId, setSelectedId] = useState<string | null>(null);
 
   const applyScenario = (key: string) => {
-    const sc = SCENARIOS.find((s) => s.key === key) ?? SCENARIOS[0];
+    const sc = scenarios.find((s) => s.key === key) ?? scenarios[0];
     setScenarioKey(key);
     setTree(cloneTree(sc.root));
     setSelectedId(null);
   };
 
-  const scenario = SCENARIOS.find((s) => s.key === scenarioKey) ?? SCENARIOS[0];
+  const scenario = scenarios.find((s) => s.key === scenarioKey) ?? scenarios[0];
 
   // 各種計算（ツリーが変わるたびに再計算）
   const { nodes, edges, picks, viewW, viewH } = useMemo(() => {
@@ -421,7 +531,7 @@ export function CmpTree() {
   return (
     <div className={wrapper}>
       <div className={controlsRow}>
-        {SCENARIOS.map((s) => (
+        {scenarios.map((s) => (
           <button
             key={s.key}
             type="button"
@@ -439,7 +549,7 @@ export function CmpTree() {
             checked={showPotential}
             onChange={(e) => setShowPotential(e.target.checked)}
           />
-          子孫の到達点（CMP の中身）を表示
+          {t.showPotential}
         </label>
       </div>
 
@@ -456,7 +566,7 @@ export function CmpTree() {
             margin: "0 auto",
           }}
           role="img"
-          aria-label="自己改善エージェントのツリーと、DGM 流・HGM 流が選ぶノード"
+          aria-label={t.svgAria}
         >
           {visibleEdges.map((e, i) => (
             <line
@@ -573,7 +683,7 @@ export function CmpTree() {
               strokeDasharray="5 3"
             />
           </svg>
-          DGM 流が選ぶ（個体スコア最大）
+          {t.legendDgm}
         </span>
         <span className={legendItem}>
           <svg width="22" height="14" aria-hidden="true">
@@ -588,20 +698,30 @@ export function CmpTree() {
               strokeWidth="3"
             />
           </svg>
-          HGM 流が選ぶ（CMP 最大）
+          {t.legendHgm}
         </span>
-        <span className={legendItem}>
-          ⚠️ 過小評価（低スコアだが clade は有望）
-        </span>
-        <span className={legendItem}>
-          薄いノード = 投資して初めて現れる子孫
-        </span>
+        <span className={legendItem}>{t.legendUnderrated}</span>
+        <span className={legendItem}>{t.legendPotential}</span>
       </div>
 
       {selectedNode ? (
         <div className={editorBox}>
-          <strong>{selectedNode.label}</strong> のスコア U
-          を編集して、選ばれるノードがどう変わるか試せます。
+          {lang === "en" ? (
+            <>
+              Edit the score U of <strong>{selectedNode.label}</strong> and see
+              how the picked node changes.
+            </>
+          ) : lang === "es" ? (
+            <>
+              Edita la puntuación U de <strong>{selectedNode.label}</strong> y
+              prueba cómo cambia el nodo elegido.
+            </>
+          ) : (
+            <>
+              <strong>{selectedNode.label}</strong> のスコア U
+              を編集して、選ばれるノードがどう変わるか試せます。
+            </>
+          )}
           <div className={sliderRow}>
             <input
               type="range"
@@ -628,8 +748,7 @@ export function CmpTree() {
         </div>
       ) : (
         <div className={css({ mt: 3, fontSize: "sm", color: "text.tertiary" })}>
-          ヒント: ノード（濃い色 =
-          既知のエージェント）をクリックするとスコアを編集できます。
+          {t.hint}
         </div>
       )}
 
@@ -639,14 +758,28 @@ export function CmpTree() {
             className={css({ fontWeight: "bold", color: "text.primary" })}
             style={{ color: DGM_COLOR }}
           >
-            DGM 流（性能ベース）
+            {t.dgmTitle}
           </div>
           <div className={css({ mt: 1, color: "text.secondary" })}>
-            投資先: <strong>{picks.dgm.label}</strong>（U={fmt(picks.dgm.score)}
-            ）
+            {lang === "en" ? (
+              <>
+                Invests in: <strong>{picks.dgm.label}</strong> (U=
+                {fmt(picks.dgm.score)})
+              </>
+            ) : lang === "es" ? (
+              <>
+                Invierte en: <strong>{picks.dgm.label}</strong> (U=
+                {fmt(picks.dgm.score)})
+              </>
+            ) : (
+              <>
+                投資先: <strong>{picks.dgm.label}</strong>（U=
+                {fmt(picks.dgm.score)}）
+              </>
+            )}
           </div>
           <div className={css({ color: "text.secondary" })}>
-            この系統の最良到達点: <strong>{fmt(picks.dgm.reach)}</strong>
+            {t.bestReach}: <strong>{fmt(picks.dgm.reach)}</strong>
           </div>
         </div>
         <div className={summaryCard} style={{ borderColor: HGM_COLOR }}>
@@ -654,19 +787,33 @@ export function CmpTree() {
             style={{ color: HGM_COLOR }}
             className={css({ fontWeight: "bold" })}
           >
-            HGM 流（CMP ベース）
+            {t.hgmTitle}
           </div>
           <div className={css({ mt: 1, color: "text.secondary" })}>
-            投資先: <strong>{picks.hgm.label}</strong>（CMP=
-            {fmt(picks.hgm.reach)}）
+            {lang === "en" ? (
+              <>
+                Invests in: <strong>{picks.hgm.label}</strong> (CMP=
+                {fmt(picks.hgm.reach)})
+              </>
+            ) : lang === "es" ? (
+              <>
+                Invierte en: <strong>{picks.hgm.label}</strong> (CMP=
+                {fmt(picks.hgm.reach)})
+              </>
+            ) : (
+              <>
+                投資先: <strong>{picks.hgm.label}</strong>（CMP=
+                {fmt(picks.hgm.reach)}）
+              </>
+            )}
           </div>
           <div className={css({ color: "text.secondary" })}>
-            この系統の最良到達点: <strong>{fmt(picks.hgm.reach)}</strong>
+            {t.bestReach}: <strong>{fmt(picks.hgm.reach)}</strong>
           </div>
         </div>
         <div className={summaryCard}>
           <div className={css({ fontWeight: "bold", color: "text.primary" })}>
-            到達点の差（リグレット）
+            {t.regretTitle}
           </div>
           <div
             className={css({ mt: 1, fontSize: "xl", fontWeight: "black" })}
@@ -678,9 +825,7 @@ export function CmpTree() {
             {regret > 0.001 ? `+${fmt(regret)}` : "0.00"}
           </div>
           <div className={css({ color: "text.secondary" })}>
-            {regret > 0.001
-              ? "性能だけを見る DGM 流は、有望な系統を取り逃している。"
-              : "個体スコアと CMP が整合し、両ポリシーの結論は一致。"}
+            {regret > 0.001 ? t.regretPositive : t.regretZero}
           </div>
         </div>
       </div>

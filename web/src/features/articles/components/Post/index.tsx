@@ -8,6 +8,8 @@ import type { Dictionary } from "@/lib/i18n";
 
 import PostFooter from "./Footer";
 import PostHeader from "./Header";
+import type { Lang } from "./lang";
+import { normalizeLang } from "./lang";
 import LeftSidebar from "./LeftSidebar";
 import MdView from "./MdxView";
 import RightSidebar from "./RightSidebar";
@@ -46,6 +48,12 @@ export default function Post({
   relatedPostMeta,
   dict,
 }: PostProps) {
+  // The article's own language wins; fall back to the route prefix
+  // (`ja/techblog`, `en/techblog`, …) when the meta carries none.
+  const lang: Lang =
+    meta.lang === "en" || meta.lang === "es" || meta.lang === "ja"
+      ? meta.lang
+      : normalizeLang(prefix.split("/")[0]);
   return (
     <article
       className={css({ bg: "bg.page" })}
@@ -110,7 +118,7 @@ export default function Post({
           })}
         >
           <PostHeader meta={meta} dict={dict} />
-          <MdView compiledMarkdown={compiledMarkdown} />
+          <MdView compiledMarkdown={compiledMarkdown} lang={lang} />
           <PostFooter meta={meta} dict={dict} />
         </article>
 

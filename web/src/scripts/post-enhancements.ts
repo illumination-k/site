@@ -74,7 +74,12 @@ function setUpImageZoom() {
  * `[data-island]` mount points rendered by the `*Island` MDX components.
  * Each component is loaded only when its marker is on the page.
  */
-const ISLANDS: Record<string, () => Promise<import("react").ComponentType>> = {
+type IslandLang = "ja" | "en" | "es";
+
+const ISLANDS: Record<
+  string,
+  () => Promise<import("react").ComponentType<{ lang?: IslandLang }>>
+> = {
   "agent-approval-diagram": () =>
     import("@/features/articles/components/Post/AgentApprovalDiagram").then(
       (m) => m.AgentApprovalDiagram,
@@ -120,10 +125,17 @@ async function hydrateIslands() {
     import("react"),
     import("react-dom/client"),
   ]);
+  // `<html lang>` is the route locale (`ja` / `en` / `es`); normalize
+  // defensively so a region-suffixed value (`en-US`) still resolves.
+  const rawLang = document.documentElement.lang.split("-")[0].toLowerCase();
+  const lang: IslandLang =
+    rawLang === "en" || rawLang === "es" ? rawLang : "ja";
   await Promise.all(
     targets.map(async ({ load, elements }) => {
       const Component = await load();
-      for (const el of elements) hydrateRoot(el, createElement(Component));
+      for (const el of elements) {
+        hydrateRoot(el, createElement(Component, { lang }));
+      }
     }),
   );
 }

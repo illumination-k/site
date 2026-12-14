@@ -431,3 +431,26 @@ describe("Post/IdealSandboxDiagram scenarios", () => {
     expect(wrapperNode(container).getAttribute("data-motion")).toBe("animated");
   });
 });
+
+describe("Post/IdealSandboxDiagram i18n", () => {
+  const KANA = /[぀-んァ-ヶ]/;
+
+  function expectNoJapanese(container: HTMLElement) {
+    expect(container.textContent).not.toMatch(KANA);
+    for (const el of container.querySelectorAll("[aria-label]")) {
+      expect(el.getAttribute("aria-label")).not.toMatch(KANA);
+    }
+  }
+
+  it("renders English without Japanese UI strings", () => {
+    const { container } = render(<IdealSandboxDiagram lang="en" />);
+    expectNoJapanese(container);
+    expect(screen.getByRole("button", { name: "Credentials" })).toBeTruthy();
+  });
+
+  it("renders Spanish without Japanese UI strings", () => {
+    const { container } = render(<IdealSandboxDiagram lang="es" />);
+    expectNoJapanese(container);
+    expect(screen.getByRole("button", { name: "Credenciales" })).toBeTruthy();
+  });
+});

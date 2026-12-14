@@ -1,5 +1,7 @@
 import { css, cx } from "@/styled-system/css";
 
+import type { Lang } from "./lang";
+
 /**
  * AgentApprovalDiagram — BloodHound の攻撃パス分析記事の Alloy 節で使う
  * 静的な SVG 図解。
@@ -91,6 +93,109 @@ export const PANELS: readonly ApprovalPanel[] = [
     highlightChokePoint: false,
   },
 ];
+
+/* ------------------------------------------------------------------ */
+/* 多言語表示（ja は上の定数がそのまま既定）                                */
+/* ------------------------------------------------------------------ */
+
+const NODE_LABELS: Record<
+  Exclude<Lang, "ja">,
+  Record<ApprovalNodeId, string>
+> = {
+  en: {
+    mail: "Attacker's email",
+    agent: "Agent",
+    data: "Confidential data",
+    approval: "Approval",
+    sink: "External sending",
+  },
+  es: {
+    mail: "Correo del atacante",
+    agent: "Agente",
+    data: "Datos confidenciales",
+    approval: "Aprobación",
+    sink: "Envío externo",
+  },
+};
+
+const EDGE_LABELS: Record<Exclude<Lang, "ja">, Record<string, string>> = {
+  en: {
+    "mail->agent": "Ingests",
+    "agent->data": "Reads",
+    "agent->approval": "Approval before sending",
+    "approval->sink": "Sends after approval",
+    "agent->sink": "Bypass",
+  },
+  es: {
+    "mail->agent": "Incorpora",
+    "agent->data": "Lee",
+    "agent->approval": "Aprobación antes de enviar",
+    "approval->sink": "Envía tras la aprobación",
+    "agent->sink": "Desvío",
+  },
+};
+
+const PANEL_TEXT: Record<
+  Exclude<Lang, "ja">,
+  Record<ApprovalPanel["id"], { title: string; description: string }>
+> = {
+  en: {
+    safe: {
+      title: "Safe design: the claim holds",
+      description: "External sending always goes through approval",
+    },
+    bypass: {
+      title: "Design with a bypass: a counterexample is returned",
+      description: "There is a direct sending path that skips approval",
+    },
+  },
+  es: {
+    safe: {
+      title: "Diseño seguro: la afirmación se cumple",
+      description: "El envío externo siempre pasa por la aprobación",
+    },
+    bypass: {
+      title: "Diseño con un desvío: se devuelve un contraejemplo",
+      description:
+        "Existe una ruta de envío directa que no pasa por la aprobación",
+    },
+  },
+};
+
+const GROUP_ARIA: Record<Lang, string> = {
+  ja: "承認を経由する設計と迂回のある設計の比較図",
+  en: "Diagram comparing a design that goes through approval with one that has a bypass",
+  es: "Diagrama que compara un diseño que pasa por la aprobación con uno que tiene un desvío",
+};
+
+function nodesFor(lang: Lang): readonly ApprovalNode[] {
+  if (lang === "ja") return APPROVAL_NODES;
+  const labels = NODE_LABELS[lang];
+  return APPROVAL_NODES.map((n) => ({ ...n, label: labels[n.id] }));
+}
+
+function edgesFor(
+  lang: Lang,
+  edges: readonly ApprovalEdge[],
+): readonly ApprovalEdge[] {
+  if (lang === "ja") return edges;
+  const labels = EDGE_LABELS[lang];
+  return edges.map((e) => ({
+    ...e,
+    label: labels[`${e.from}->${e.to}`] ?? e.label,
+  }));
+}
+
+function panelsFor(lang: Lang): readonly ApprovalPanel[] {
+  if (lang === "ja") return PANELS;
+  const text = PANEL_TEXT[lang];
+  return PANELS.map((panel) => ({
+    ...panel,
+    title: text[panel.id].title,
+    description: text[panel.id].description,
+    edges: edgesFor(lang, panel.edges),
+  }));
+}
 
 /* ------------------------------------------------------------------ */
 /* レイアウト                                                           */
@@ -362,7 +467,13 @@ function EdgeView({
   );
 }
 
-function PanelView({ panel }: { panel: ApprovalPanel }) {
+function PanelView({
+  panel,
+  nodes,
+}: {
+  panel: ApprovalPanel;
+  nodes: readonly ApprovalNode[];
+}) {
   return (
     <figure className={panelFigure} data-panel={panel.id}>
       <p className={panelTitle}>{panel.title}</p>
@@ -401,7 +512,7 @@ function PanelView({ panel }: { panel: ApprovalPanel }) {
           <EdgeView key={`${e.from}->${e.to}`} edge={e} panelId={panel.id} />
         ))}
 
-        {APPROVAL_NODES.map((n) => (
+        {nodes.map((n) => (
           <NodeView
             key={n.id}
             node={n}
@@ -414,16 +525,13 @@ function PanelView({ panel }: { panel: ApprovalPanel }) {
   );
 }
 
-export function AgentApprovalDiagram() {
+export function AgentApprovalDiagram({ lang = "ja" }: { lang?: Lang }) {
+  const nodes = nodesFor(lang);
   return (
-    <div
-      className={wrapper}
-      role="group"
-      aria-label="承認を経由する設計と迂回のある設計の比較図"
-    >
+    <div className={wrapper} role="group" aria-label={GROUP_ARIA[lang]}>
       <div className={panelGrid}>
-        {PANELS.map((p) => (
-          <PanelView key={p.id} panel={p} />
+        {panelsFor(lang).map((p) => (
+          <PanelView key={p.id} panel={p} nodes={nodes} />
         ))}
       </div>
     </div>
