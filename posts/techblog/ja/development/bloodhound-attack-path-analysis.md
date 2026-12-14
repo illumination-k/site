@@ -316,6 +316,8 @@ check toolsSafe for 8
 
 BloodHound型の探索が「実環境にパスがあるか」を運用時に洗い出すのに対して、この使い方は「パスが成立しない設計になっているか」を設計時に確かめるものです。エージェントのツール権限やセッションの分割は実装前に決まることが多いため、攻撃パス分析は設計時と運用時の両方を行き来する形が向いています。
 
+こうした発想をエージェント基盤に持ち込んだ実装も現れています。AgentHoundは「BloodHound for the agentic stack」を掲げるオープンソースの攻撃側フレームワークです。コレクタがエージェントの設定や認証情報、到達可能なMCPサーバーやモデルゲートウェイなどを収集し、分析サーバーが認証情報の連鎖やデータ流出までのパスを攻撃グラフとしてクエリできるようにします。対象はADからエージェント基盤へ移りましたが、収集・意味づけ・クエリという骨格はそのままです。
+
 ## 意見: エージェントの権限も到達可能性で判断する
 
 この章は、ここまでの事実を踏まえた筆者個人の意見です。
@@ -349,6 +351,7 @@ EchoLeakの経路を見て感じるのは、Lambertの言葉がAIエージェン
 - [The lethal trifecta for AI agents (Simon Willison)](https://simonwillison.net/2025/Jun/16/the-lethal-trifecta/)
 - [Agents Rule of Two (Meta AI)](https://ai.meta.com/blog/agents-rule-of-two/)
 - [M365 Copilot: New Zero-Click AI Flaw Allows Corporate Data Theft (Infosecurity Magazine)](https://www.infosecurity-magazine.com/news/microsoft-365-copilot-zeroclick-ai/)
+- [AgentHound (GitHub)](https://github.com/adithyan-ak/agenthound)
 - [SpecterOps/AzureHound (GitHub)](https://github.com/SpecterOps/AzureHound)
 - [SpecterOps 公式サイト](https://specterops.io/)
 - [SpecterOps/BloodHound (GitHub)](https://github.com/SpecterOps/BloodHound)
