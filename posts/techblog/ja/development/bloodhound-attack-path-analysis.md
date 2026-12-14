@@ -197,6 +197,12 @@ BloodHoundはこの3つ組をActive Directoryに対して実装した好例で�
 
 2025年に公表されたEchoLeak（CVE-2025-32711）は、AIエージェントの攻撃パスが実際のインシデントとなった代表例です。Microsoft 365 Copilotに対するゼロクリックのプロンプトインジェクションで、Aim Labsが発見し、Microsoftがサーバー側の修正で対応しました。
 
+Aim Labsが公表した攻撃フローの図が、この連鎖をよく表しています。
+
+![EchoLeakの攻撃フロー図](./bloodhound-attack-path-analysis/echoleak-attack-flow.png)
+
+*EchoLeakの攻撃フロー（出典: [Aim Labs](https://www.aim.security/)、Infosecurity Magazine掲載図を引用）*
+
 この経路をグラフとして見ると、次の連鎖になっています。
 
 | 段階     | ノードとエッジ                                                                                              |
@@ -235,6 +241,10 @@ assert noBypass {
 }
 check noBypass for 8
 ```
+
+このモデルを具体的な設計に当てはめたものが、次の2つの図です。左は外部送信が必ず承認を経由する設計、右はエージェントから外部送信への直接の経路が残っている設計です。
+
+<AgentApprovalDiagram />
 
 設計がこの主張を満たさない場合、Alloyは反例として迂回経路の構成を返します。それがそのまま、実装前に見つかった攻撃パスです。逆に、スコープ内で反例がなければ、「承認を経由せずに外部へ届く経路は存在しない」という有界な保証が得られます。なお、この主張が確かめるのはグラフの構造だけです。承認が実際に誤った要求を拒否できるかどうかは、承認の仕組み自体の正しさに依存します。
 
