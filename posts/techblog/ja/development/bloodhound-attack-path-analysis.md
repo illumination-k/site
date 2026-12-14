@@ -275,6 +275,28 @@ if (await approve(draft)) {
 
 要点は、承認をプロンプトで「送信前に確認すること」と頼むのではなく、承認なしでは送信するコードに到達できない構造にすることです。Alloyの主張が検査しているのは、まさにこの到達可能性です。
 
+このツール構成は、そのままAlloyのモデルにできます。ツールの能力をエッジに翻訳し、攻撃者のメールを入力元、外部送信を送信先として固定します。
+
+```alloy
+one sig AttackerMail, Agent, Mailbox, FetchTool, Renderer, Mailer, ExternalSend
+  extends Component {}
+fact {
+  UntrustedSource = AttackerMail
+  ExternalSink = ExternalSend
+}
+
+// 迂回のある設計: fetchUrl とレンダリングが送信経路になる
+pred toolsDesign {
+  canFlow = AttackerMail->Agent + Agent->Mailbox
+          + Agent->FetchTool + FetchTool->ExternalSend
+          + Agent->Renderer + Renderer->ExternalSend
+}
+```
+
+この構成で先ほどの主張を検査すると、反例が返ります。承認を経由しない `Agent -> FetchTool -> ExternalSend` のパスが存在する、という形です。送信を承認の先にあるMailerだけに限定した構成では、反例は返りません。いずれも手元でAlloy 6を使って実行し、確認しています。
+
+ただし、Alloyが検査するのはモデルであって、コードそのものではありません。「fetchUrlは送信能力に数える」「レンダラーも送信先になる」というエッジの抽出は、モデルの外側の仕事です。ここを取りこぼすと、安全でない設計にも「反例なし」と返ってきます。BloodHoundでいえばコレクタに相当する部分であり、ここが一番の急所です。
+
 設計がこの主張を満たさない場合、Alloyは反例として迂回経路の構成を返します。それがそのまま、実装前に見つかった攻撃パスです。逆に、スコープ内で反例がなければ、「承認を経由せずに外部へ届く経路は存在しない」という有界な保証が得られます。なお、この主張が確かめるのはグラフの構造だけです。承認が実際に誤った要求を拒否できるかどうかは、承認の仕組み自体の正しさに依存します。
 
 BloodHound型の探索が「実環境にパスがあるか」を運用時に洗い出すのに対して、この使い方は「パスが成立しない設計になっているか」を設計時に確かめるものです。エージェントのツール権限やセッションの分割は実装前に決まることが多いため、攻撃パス分析は設計時と運用時の両方を行き来する形が向いています。
