@@ -129,6 +129,31 @@ RETURN p
 
 **エッジのカタログにない手法は見えません**。ツールが認識できるのは、あらかじめ「悪用可能な関係」として定義されたエッジだけです。未公開の脆弱性、社内独自アプリの仕様上の抜け道、共有ファイルサーバーに平文で置かれたパスワードメモ、物理アクセスやソーシャルエンジニアリングといった要素は、明示的にモデル化しない限りグラフ上には現れません。グラフにパスが出ないことは「安全の証明」ではないのです。
 
+## 論理で生成する系譜: モデル検査、Datalog、Alloy
+
+攻撃グラフを「論理で生成する」系譜もあります。Sheynerらのモデル検査はその原型で、MulVALはDatalogの推論規則として攻撃の前提と帰結を書き、導出の跡を攻撃グラフとして取り出します。
+
+この系譜で設計寄りに位置するのが、MITのDaniel Jacksonらによる **Alloy** です。Alloyは一階関係論理で構造を記述する軽量形式手法で、AnalyzerはモデルをKodkod経由でSATソルバに落として解きます。たとえば主体と権限関係を関係として定義し、「低権限の主体からTier 0へは到達できない」という主張を書いて解析にかけると、到達できる構成が存在する場合、その構成が反例として返ります。その反例に描かれた関係の連鎖は、そのまま攻撃パスです。
+
+Alloyにおける到達可能性は、関係の推移閉包で表されます。悪用可能な関係をまとめた関係を `canStep` とすると、主張は次のように書けます。
+
+```alloy
+sig Principal {
+  canStep: set Principal
+}
+sig Tier0 in Principal {}
+
+assert noEscalation {
+  no u: Principal - Tier0 |
+    some (Tier0 & u.^canStep)
+}
+check noEscalation for 6
+```
+
+つまり、攻撃パス探索は「到達不可能性の主張に対する反例探索」と言い換えられます。スコープ6で反例がなければ、「主体が6個以内の構成では昇格は起きない」という有界な保証が得られる点も、グラフ探索との違いです。
+
+ただしAlloyの解析は、主体の個数などのスコープを区切った範囲でのみ網羅的です。小さい抽象モデルで設計の欠陥を早期に見つける用途には向きますが、数万ノードの実環境をそのまま解く用途には向きません。実環境の収集データに対してグラフを探索するBloodHoundとは、設計時と運用時という補完関係にあります。ファイアウォール設定の解析ツールMargraveがKodkodを内部で使うように、関係モデル探索はポリシー解析の部品としても使われてきました。
+
 ## 一般化: 収集と意味づけとクエリの三つ組
 
 ここまでの議論を一段抽象化すると、攻撃パス分析のシステムは対象のプラットフォームを問わず、次の「3つ組」で構成されていることがわかります。
@@ -197,6 +222,7 @@ BloodHoundに代表されるADの攻撃パス分析から、クラウドやKuber
 - Sheyner, O. et al. "Automated Generation and Analysis of Attack Graphs", IEEE Symposium on Security and Privacy, 2002
 - Ou, X. et al. "MulVAL: A Logic-based Network Security Analyzer", USENIX Security Symposium, 2005
 - [BloodHound Documentation (SpecterOps)](https://bloodhound.specterops.io/)
+- [Alloy Tools](https://alloytools.org/)
 - [SpecterOps/AzureHound (GitHub)](https://github.com/SpecterOps/AzureHound)
 - [SpecterOps 公式サイト](https://specterops.io/)
 - [SpecterOps/BloodHound (GitHub)](https://github.com/SpecterOps/BloodHound)
