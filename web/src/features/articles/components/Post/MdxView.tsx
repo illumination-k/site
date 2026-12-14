@@ -15,6 +15,7 @@ import { IdealSandboxDiagramIsland } from "./IdealSandboxDiagramIsland";
 import { ImageZoom } from "./ImageZoom";
 import { KvCacheAnimatorIsland } from "./KvCacheAnimatorIsland";
 import { KvMemoryCalculatorIsland } from "./KvMemoryCalculatorIsland";
+import type { Lang } from "./lang";
 import { SetCoverPlaygroundIsland } from "./SetCoverPlaygroundIsland";
 import { Me, P5, P7, S5, S7, Seq, T7 } from "../Seq/Seq";
 
@@ -338,9 +339,11 @@ function TableWrapper(props: React.ComponentProps<"table">) {
 
 export interface MdViewProps {
   compiledMarkdown: string;
+  /** Language passed to the interactive article components (islands). */
+  lang?: Lang;
 }
 
-export default function MdView({ compiledMarkdown }: MdViewProps) {
+export default function MdView({ compiledMarkdown, lang = "ja" }: MdViewProps) {
   const runOptions: RunOptions = { ...runtime };
   const Content = runSync(compiledMarkdown, runOptions).default;
 
@@ -355,12 +358,14 @@ export default function MdView({ compiledMarkdown }: MdViewProps) {
           S7,
           T7,
           Me,
-          AgentApprovalDiagram: AgentApprovalDiagramIsland,
-          AttackPathGraph: AttackPathGraphIsland,
-          CmpTree: CmpTreeIsland,
-          IdealSandboxDiagram: IdealSandboxDiagramIsland,
-          KvCacheAnimator: KvCacheAnimatorIsland,
-          KvMemoryCalculator: KvMemoryCalculatorIsland,
+          AgentApprovalDiagram: () => (
+            <AgentApprovalDiagramIsland lang={lang} />
+          ),
+          AttackPathGraph: () => <AttackPathGraphIsland lang={lang} />,
+          CmpTree: () => <CmpTreeIsland lang={lang} />,
+          IdealSandboxDiagram: () => <IdealSandboxDiagramIsland lang={lang} />,
+          KvCacheAnimator: () => <KvCacheAnimatorIsland lang={lang} />,
+          KvMemoryCalculator: () => <KvMemoryCalculatorIsland lang={lang} />,
           SetCoverPlayground: SetCoverPlaygroundIsland,
           img: ImageZoom,
           pre: CodeBlock,

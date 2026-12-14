@@ -191,3 +191,26 @@ describe("Post/AttackPathGraph", () => {
     expect(panel.textContent).toMatch(/Domain Admins には到達不能/);
   });
 });
+
+describe("Post/AttackPathGraph i18n", () => {
+  const KANA = /[぀-んァ-ヶ]/;
+
+  function expectNoJapanese(container: HTMLElement) {
+    expect(container.textContent).not.toMatch(KANA);
+    for (const el of container.querySelectorAll("[aria-label]")) {
+      expect(el.getAttribute("aria-label")).not.toMatch(KANA);
+    }
+  }
+
+  it("renders English without Japanese UI strings", () => {
+    const { container } = render(<AttackPathGraph lang="en" />);
+    expectNoJapanese(container);
+    expect(screen.getByText("Highlight the shortest path")).toBeTruthy();
+  });
+
+  it("renders Spanish without Japanese UI strings", () => {
+    const { container } = render(<AttackPathGraph lang="es" />);
+    expectNoJapanese(container);
+    expect(screen.getByText("Resaltar la ruta más corta")).toBeTruthy();
+  });
+});

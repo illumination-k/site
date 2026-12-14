@@ -21,3 +21,26 @@ describe("kv-cache KvMemoryCalculator", () => {
     expect(screen.queryByText(/MHA で作った場合/)).toBeNull();
   });
 });
+
+describe("kv-cache KvMemoryCalculator i18n", () => {
+  const KANA = /[぀-んァ-ヶ]/;
+
+  function expectNoJapanese(container: HTMLElement) {
+    expect(container.textContent).not.toMatch(KANA);
+    for (const el of container.querySelectorAll("[aria-label]")) {
+      expect(el.getAttribute("aria-label")).not.toMatch(KANA);
+    }
+  }
+
+  it("renders English without Japanese UI strings", () => {
+    const { container } = render(<KvMemoryCalculator lang="en" />);
+    expectNoJapanese(container);
+    expect(screen.getByLabelText("Model")).toBeTruthy();
+  });
+
+  it("renders Spanish without Japanese UI strings", () => {
+    const { container } = render(<KvMemoryCalculator lang="es" />);
+    expectNoJapanese(container);
+    expect(screen.getByLabelText("Modelo")).toBeTruthy();
+  });
+});

@@ -115,3 +115,28 @@ describe("Post/AgentApprovalDiagram rendering", () => {
     ).not.toBeNull();
   });
 });
+
+describe("Post/AgentApprovalDiagram i18n", () => {
+  const KANA = /[぀-んァ-ヶ]/;
+
+  function expectNoJapanese(container: HTMLElement) {
+    expect(container.textContent).not.toMatch(KANA);
+    for (const el of container.querySelectorAll("[aria-label]")) {
+      expect(el.getAttribute("aria-label")).not.toMatch(KANA);
+    }
+  }
+
+  it("renders English without Japanese UI strings", () => {
+    const { container } = render(<AgentApprovalDiagram lang="en" />);
+    expectNoJapanese(container);
+    expect(screen.getByText("Safe design: the claim holds")).toBeTruthy();
+  });
+
+  it("renders Spanish without Japanese UI strings", () => {
+    const { container } = render(<AgentApprovalDiagram lang="es" />);
+    expectNoJapanese(container);
+    expect(
+      screen.getByText("Diseño seguro: la afirmación se cumple"),
+    ).toBeTruthy();
+  });
+});

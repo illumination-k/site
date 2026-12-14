@@ -8,7 +8,11 @@ import jaDict from "@/lib/i18n/dictionaries/ja";
 // that just renders a <div data-testid="mdx-view"/> so we can exercise the
 // rest of <Post>. Adsense and ArticleJsonLd are stubbed for the same reason.
 vi.mock("./MdxView", () => ({
-  default: () => <div data-testid="mdx-view">mdx-content</div>,
+  default: ({ lang }: { lang?: string }) => (
+    <div data-testid="mdx-view" data-lang={lang}>
+      mdx-content
+    </div>
+  ),
 }));
 vi.mock("@/components/Adsense", () => ({
   default: () => <div data-testid="adsense" />,
@@ -102,6 +106,40 @@ describe("Post", () => {
     expect(screen.getByText("rel1")).toBeTruthy();
     expect(screen.getByText("rel2")).toBeTruthy();
     expect(screen.getByText("rel3")).toBeTruthy();
+  });
+
+  it("passes meta.lang to MdxView as the island language", () => {
+    render(
+      <Post
+        meta={{ ...baseMeta, lang: "en" }}
+        headings={headings}
+        prefix="en/techblog"
+        canonicalUrl="https://illumination-k.dev/en/techblog/post/00000000-0000-4000-8000-000000000000"
+        ogImageUrl="https://illumination-k.dev/og/techblog/00000000-0000-4000-8000-000000000000.png"
+        relatedPostMeta={[]}
+        compiledMarkdown=""
+        dict={jaDict}
+      />,
+    );
+    expect(screen.getByTestId("mdx-view").getAttribute("data-lang")).toBe("en");
+  });
+
+  it("falls back to the prefix's first segment when meta.lang is absent", () => {
+    const metaWithoutLang: Record<string, unknown> = { ...baseMeta };
+    delete metaWithoutLang.lang;
+    render(
+      <Post
+        meta={metaWithoutLang as PostMeta}
+        headings={headings}
+        prefix="es/techblog"
+        canonicalUrl="https://illumination-k.dev/es/techblog/post/00000000-0000-4000-8000-000000000000"
+        ogImageUrl="https://illumination-k.dev/og/techblog/00000000-0000-4000-8000-000000000000.png"
+        relatedPostMeta={[]}
+        compiledMarkdown=""
+        dict={jaDict}
+      />,
+    );
+    expect(screen.getByTestId("mdx-view").getAttribute("data-lang")).toBe("es");
   });
 
   it("emits the data-pagefind-body attribute on the article wrapper", () => {

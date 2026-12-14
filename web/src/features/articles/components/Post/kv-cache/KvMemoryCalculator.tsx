@@ -2,6 +2,7 @@ import { useState } from "react";
 
 import { css, cx } from "@/styled-system/css";
 
+import type { Lang } from "../lang";
 import {
   MODEL_PRESETS,
   formatBytes,
@@ -27,6 +28,45 @@ const DTYPES = [
 
 /** 比較の目安にする GPU メモリ（H100 80GB の HBM, 10 進の 80 GB）。 */
 export const GPU_MEMORY_BYTES = 80e9;
+
+const STRINGS = {
+  ja: {
+    model: "モデル",
+    seqLen: "系列長 T",
+    batch: "バッチ B",
+    dtype: "精度 b",
+    perToken: "1 トークンあたり",
+    total: "KV キャッシュ全体",
+    note: "80 GB（H100 80GB の HBM）に対する大きさ。重みや活性化のメモリは含まない。",
+    times: (ratio: string) => `80 GB の ${ratio} 倍`,
+    mhaLabel: (queryHeads: number) =>
+      `同じ形を MHA で作った場合（H_kv = ${queryHeads}）`,
+  },
+  en: {
+    model: "Model",
+    seqLen: "Sequence length T",
+    batch: "Batch B",
+    dtype: "Precision b",
+    perToken: "Per token",
+    total: "Total KV cache",
+    note: "Size relative to 80 GB (the HBM of an H100 80GB). Weights and activation memory are not included.",
+    times: (ratio: string) => `${ratio}× 80 GB`,
+    mhaLabel: (queryHeads: number) =>
+      `The same shape built with MHA (H_kv = ${queryHeads})`,
+  },
+  es: {
+    model: "Modelo",
+    seqLen: "Longitud de secuencia T",
+    batch: "Lote B",
+    dtype: "Precisión b",
+    perToken: "Por token",
+    total: "Caché KV total",
+    note: "Tamaño respecto a 80 GB (la HBM de una H100 80GB). No incluye la memoria de los pesos ni de las activaciones.",
+    times: (ratio: string) => `${ratio} veces 80 GB`,
+    mhaLabel: (queryHeads: number) =>
+      `La misma forma construida con MHA (H_kv = ${queryHeads})`,
+  },
+} as const;
 
 const field = css({
   display: "grid",
@@ -54,10 +94,12 @@ function MemoryBar({
   label,
   bytes,
   tone,
+  lang = "ja",
 }: {
   label: string;
   bytes: number;
   tone: "current" | "mha";
+  lang?: Lang;
 }) {
   const ratio = bytes / GPU_MEMORY_BYTES;
   const overflow = ratio > 1;
@@ -85,7 +127,7 @@ function MemoryBar({
             {" "}
             (
             {overflow
-              ? `80 GB の ${ratio.toFixed(1)} 倍`
+              ? STRINGS[lang].times(ratio.toFixed(1))
               : `${(ratio * 100).toFixed(ratio < 0.1 ? 1 : 0)}%`}
             )
           </span>
@@ -124,7 +166,8 @@ function MemoryBar({
   );
 }
 
-export function KvMemoryCalculator() {
+export function KvMemoryCalculator({ lang = "ja" }: { lang?: Lang }) {
+  const t = STRINGS[lang];
   const [presetId, setPresetId] = useState<string>(MODEL_PRESETS[1].id);
   const [seqLen, setSeqLen] = useState<number>(8192);
   const [batch, setBatch] = useState<number>(1);
@@ -168,7 +211,7 @@ export function KvMemoryCalculator() {
         })}
       >
         <label className={field}>
-          モデル
+          {t.model}
           <select
             className={select}
             value={presetId}
@@ -182,7 +225,7 @@ export function KvMemoryCalculator() {
           </select>
         </label>
         <label className={field}>
-          系列長 T
+          {t.seqLen}
           <select
             className={select}
             value={seqLen}
@@ -196,7 +239,7 @@ export function KvMemoryCalculator() {
           </select>
         </label>
         <label className={field}>
-          バッチ B
+          {t.batch}
           <select
             className={select}
             value={batch}
@@ -210,7 +253,7 @@ export function KvMemoryCalculator() {
           </select>
         </label>
         <label className={field}>
-          精度 b
+          {t.dtype}
           <select
             className={select}
             value={dtypeId}
@@ -247,7 +290,7 @@ export function KvMemoryCalculator() {
       >
         <div>
           <dt className={css({ fontSize: "xs", color: "text.secondary" })}>
-            1 トークンあたり
+            {t.perToken}
           </dt>
           <dd
             className={css({
@@ -262,7 +305,7 @@ export function KvMemoryCalculator() {
         </div>
         <div>
           <dt className={css({ fontSize: "xs", color: "text.secondary" })}>
-            KV キャッシュ全体
+            {t.total}
           </dt>
           <dd
             aria-live="polite"
@@ -280,20 +323,20 @@ export function KvMemoryCalculator() {
 
       <div className={css({ display: "grid", gap: 3 })}>
         <div className={css({ fontSize: "xs", color: "text.tertiary" })}>
-          {
-            "80 GB（H100 80GB の HBM）に対する大きさ。重みや活性化のメモリは含まない。"
-          }
+          {t.note}
         </div>
         <MemoryBar
           label={`${preset.label}（H_kv = ${preset.kvHeads}）`}
           bytes={total}
           tone="current"
+          lang={lang}
         />
         {!isMha && (
           <MemoryBar
-            label={`同じ形を MHA で作った場合（H_kv = ${preset.queryHeads}）`}
+            label={t.mhaLabel(preset.queryHeads)}
             bytes={mhaTotal}
             tone="mha"
+            lang={lang}
           />
         )}
       </div>

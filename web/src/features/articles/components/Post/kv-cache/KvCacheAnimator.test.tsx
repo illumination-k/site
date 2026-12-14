@@ -232,3 +232,26 @@ describe("kv-cache KvCacheAnimator", () => {
     expect(screen.getByText("ステップ 4 / 8")).toBeTruthy();
   });
 });
+
+describe("kv-cache KvCacheAnimator i18n", () => {
+  const KANA = /[぀-んァ-ヶ]/;
+
+  function expectNoJapanese(container: HTMLElement) {
+    expect(container.textContent).not.toMatch(KANA);
+    for (const el of container.querySelectorAll("[aria-label]")) {
+      expect(el.getAttribute("aria-label")).not.toMatch(KANA);
+    }
+  }
+
+  it("renders English without Japanese UI strings", () => {
+    const { container } = render(<KvCacheAnimator lang="en" />);
+    expectNoJapanese(container);
+    expect(screen.getByText("Step 1 / 8")).toBeTruthy();
+  });
+
+  it("renders Spanish without Japanese UI strings", () => {
+    const { container } = render(<KvCacheAnimator lang="es" />);
+    expectNoJapanese(container);
+    expect(screen.getByText("Paso 1 / 8")).toBeTruthy();
+  });
+});

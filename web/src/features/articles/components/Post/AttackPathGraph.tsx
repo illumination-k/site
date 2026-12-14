@@ -3,6 +3,8 @@ import { useMemo, useState } from "react";
 
 import { css, cx } from "@/styled-system/css";
 
+import type { Lang } from "./lang";
+
 /**
  * AttackPathGraph — BloodHound の攻撃パス分析記事用のインタラクティブな SVG 図。
  *
@@ -243,6 +245,159 @@ export function removeNode(graph: AttackGraph, nodeId: string): AttackGraph {
 export function hopCount(path: readonly string[]): number {
   return Math.max(0, path.length - 1);
 }
+
+/* ------------------------------------------------------------------ */
+/* 多言語表示（ja は上の通し例と既定文がそのまま）                            */
+/* ------------------------------------------------------------------ */
+
+const NODE_NOTES: Record<Exclude<Lang, "ja">, Record<string, string>> = {
+  en: {
+    alice: "Regular user (start)",
+    bob: "Regular user (start)",
+    domainadmins: "Tier 0 (target)",
+  },
+  es: {
+    alice: "Usuario común (inicio)",
+    bob: "Usuario común (inicio)",
+    domainadmins: "Tier 0 (destino)",
+  },
+};
+
+function graphFor(lang: Lang): AttackGraph {
+  if (lang === "ja") return EXAMPLE_GRAPH;
+  const notes = NODE_NOTES[lang];
+  return {
+    ...EXAMPLE_GRAPH,
+    nodes: EXAMPLE_GRAPH.nodes.map((n) =>
+      notes[n.id] ? { ...n, note: notes[n.id] } : n,
+    ),
+  };
+}
+
+const STRINGS = {
+  ja: {
+    modes: ["通常表示", "最短パスをハイライト", "choke point を切断"],
+    cutSuffix: "（切断済み）",
+    cutNote: "切断済み",
+    noteWrap: (note: string) => `（${note}）`,
+    statsAria: "グラフの統計",
+    modesAria: "表示の切替",
+    svgAria: "攻撃パスグラフの図",
+    pathsTotal: (target: string) => `${target} へのパス総数`,
+    pathsValue: (n: number) => `${n} 本`,
+    shortestHops: "最短ホップ数",
+    hopsValue: (n: number | null) => (n === null ? "到達不能" : `${n} ホップ`),
+    none: "なし",
+    joiner: "、",
+    shortestNote: (hops: number | null, path: string) =>
+      `最短パス（${hops} ホップ）: ${path}`,
+    noPathNote: (target: string) => `${target} への到達パスはありません。`,
+    cutNoteText: (
+      cutName: string,
+      target: string,
+      after: number,
+      before: number,
+      remains: boolean,
+    ) =>
+      `${cutName} を切断して再計算すると、開始点から ${target} へのパスは ${after} 本になります（切断前は ${before} 本）。${remains ? "迂回路が残るため、このノードは choke point ではありません。" : ""}`,
+    noChokeNote: "全パスに共通する choke point はありません。",
+    normalNote: (starts: string, target: string) =>
+      `開始点（${starts}）から ${target} への権限グラフです。ノードをクリックすると blast radius を表示します。`,
+    hint: "ノードをクリック（またはフォーカスして Enter）すると、そのノードの blast radius（そこから到達可能なノード）を表示します。",
+    removedText: (name: string) =>
+      `は切断されているため、到達可能なノードはありません。`,
+    blastLabel: (name: string) => `${name} の blast radius:`,
+    reachableCount: (n: number) => `到達可能なノード ${n} 個`,
+    reachesTarget: (target: string) => `（${target} に到達可能）`,
+    cannotReachTarget: (target: string) => `（${target} には到達不能）`,
+    cutButton: "このノードを切断してみる",
+  },
+  en: {
+    modes: [
+      "Normal view",
+      "Highlight the shortest path",
+      "Cut the choke point",
+    ],
+    cutSuffix: " (cut)",
+    cutNote: "Cut",
+    noteWrap: (note: string) => ` (${note})`,
+    statsAria: "Graph statistics",
+    modesAria: "Switch view",
+    svgAria: "Attack path graph diagram",
+    pathsTotal: (target: string) => `Total paths to ${target}`,
+    pathsValue: (n: number) => `${n}`,
+    shortestHops: "Shortest hops",
+    hopsValue: (n: number | null) => (n === null ? "Unreachable" : `${n} hops`),
+    none: "None",
+    joiner: ", ",
+    shortestNote: (hops: number | null, path: string) =>
+      `Shortest path (${hops} hops): ${path}`,
+    noPathNote: (target: string) => `There is no path to ${target}.`,
+    cutNoteText: (
+      cutName: string,
+      target: string,
+      after: number,
+      before: number,
+      remains: boolean,
+    ) =>
+      `Cutting ${cutName} and recomputing leaves ${after} paths from the starting points to ${target} (was ${before} before the cut).${remains ? " A detour remains, so this node is not a choke point." : ""}`,
+    noChokeNote: "There is no choke point shared by all paths.",
+    normalNote: (starts: string, target: string) =>
+      `Privilege graph from the starting points (${starts}) to ${target}. Click a node to show its blast radius.`,
+    hint: "Click a node (or focus it and press Enter) to show its blast radius (the nodes reachable from it).",
+    removedText: (_name: string) =>
+      `has been cut, so there are no reachable nodes.`,
+    blastLabel: (name: string) => `Blast radius of ${name}:`,
+    reachableCount: (n: number) => `${n} reachable nodes`,
+    reachesTarget: (target: string) => ` (can reach ${target})`,
+    cannotReachTarget: (target: string) => ` (cannot reach ${target})`,
+    cutButton: "Try cutting this node",
+  },
+  es: {
+    modes: [
+      "Vista normal",
+      "Resaltar la ruta más corta",
+      "Cortar el choke point",
+    ],
+    cutSuffix: " (cortado)",
+    cutNote: "Cortado",
+    noteWrap: (note: string) => ` (${note})`,
+    statsAria: "Estadísticas del grafo",
+    modesAria: "Cambiar la vista",
+    svgAria: "Diagrama del grafo de rutas de ataque",
+    pathsTotal: (target: string) => `Total de rutas hacia ${target}`,
+    pathsValue: (n: number) => `${n}`,
+    shortestHops: "Saltos mínimos",
+    hopsValue: (n: number | null) =>
+      n === null ? "Inalcanzable" : `${n} saltos`,
+    none: "Ninguno",
+    joiner: ", ",
+    shortestNote: (hops: number | null, path: string) =>
+      `Ruta más corta (${hops} saltos): ${path}`,
+    noPathNote: (target: string) => `No hay ninguna ruta hacia ${target}.`,
+    cutNoteText: (
+      cutName: string,
+      target: string,
+      after: number,
+      before: number,
+      remains: boolean,
+    ) =>
+      `Al cortar ${cutName} y recalcular, quedan ${after} rutas desde los puntos de inicio hasta ${target} (antes del corte había ${before}).${remains ? " Queda un desvío, así que este nodo no es un choke point." : ""}`,
+    noChokeNote: "No hay ningún choke point común a todas las rutas.",
+    normalNote: (starts: string, target: string) =>
+      `Grafo de privilegios desde los puntos de inicio (${starts}) hasta ${target}. Haz clic en un nodo para mostrar su blast radius.`,
+    hint: "Haz clic en un nodo (o enfócalo y pulsa Enter) para mostrar su blast radius (los nodos alcanzables desde él).",
+    removedText: (_name: string) =>
+      `está cortado, así que no hay nodos alcanzables.`,
+    blastLabel: (name: string) => `Blast radius de ${name}:`,
+    reachableCount: (n: number) => `${n} nodos alcanzables`,
+    reachesTarget: (target: string) => ` (puede llegar a ${target})`,
+    cannotReachTarget: (target: string) => ` (no puede llegar a ${target})`,
+    cutButton: "Probar a cortar este nodo",
+  },
+} as const;
+
+type Strings = (typeof STRINGS)[Lang];
 
 /* ------------------------------------------------------------------ */
 /* レイアウト                                                           */
@@ -502,10 +657,10 @@ const panel = css({
 
 export type ViewMode = "normal" | "shortest" | "cut";
 
-const MODES: readonly { id: ViewMode; label: string }[] = [
-  { id: "normal", label: "通常表示" },
-  { id: "shortest", label: "最短パスをハイライト" },
-  { id: "cut", label: "choke point を切断" },
+const MODES: readonly { id: ViewMode }[] = [
+  { id: "normal" },
+  { id: "shortest" },
+  { id: "cut" },
 ];
 
 /** 開始点・終点を含めたノードの短い表示名。 */
@@ -522,6 +677,7 @@ function NodeBox({
   cut,
   selected,
   onSelect,
+  t,
 }: {
   node: GraphNode;
   center: Point;
@@ -531,6 +687,7 @@ function NodeBox({
   cut: boolean;
   selected: boolean;
   onSelect: (id: string) => void;
+  t: Strings;
 }) {
   const x = center.x - NODE_W / 2;
   const y = center.y - NODE_H / 2;
@@ -553,7 +710,7 @@ function NodeBox({
       role="button"
       tabIndex={0}
       aria-pressed={selected}
-      aria-label={`${node.kind}: ${node.label}${node.note ? `（${node.note}）` : ""}${cut ? "（切断済み）" : ""}`}
+      aria-label={`${node.kind}: ${node.label}${node.note ? t.noteWrap(node.note) : ""}${cut ? t.cutSuffix : ""}`}
       onClick={() => onSelect(node.id)}
       onKeyDown={onKeyDown}
     >
@@ -596,7 +753,7 @@ function NodeBox({
       </text>
       {(node.note || cut) && (
         <text x={center.x} y={y + 46} textAnchor="middle" className={noteText}>
-          {cut ? "切断済み" : node.note}
+          {cut ? t.cutNote : node.note}
         </text>
       )}
       {cut && (
@@ -621,8 +778,9 @@ function NodeBox({
   );
 }
 
-export function AttackPathGraph() {
-  const graph = EXAMPLE_GRAPH;
+export function AttackPathGraph({ lang = "ja" }: { lang?: Lang }) {
+  const t = STRINGS[lang];
+  const graph = graphFor(lang);
   const starts = EXAMPLE_STARTS;
   const target = EXAMPLE_TARGET;
 
@@ -688,37 +846,47 @@ export function AttackPathGraph() {
   const modeNote =
     mode === "shortest"
       ? stats.shortest
-        ? `最短パス（${shortestHops} ホップ）: ${stats.shortest.map((id) => nodeName(graph, id)).join(" → ")}`
-        : `${targetName} への到達パスはありません。`
+        ? t.shortestNote(
+            shortestHops,
+            stats.shortest.map((id) => nodeName(graph, id)).join(" → "),
+          )
+        : t.noPathNote(targetName)
       : mode === "cut"
         ? effectiveCutNode && cutResult
-          ? `${nodeName(graph, effectiveCutNode)} を切断して再計算すると、開始点から ${targetName} へのパスは ${cutResult.paths.length} 本になります（切断前は ${stats.paths.length} 本）。${cutResult.paths.length > 0 ? "迂回路が残るため、このノードは choke point ではありません。" : ""}`
-          : "全パスに共通する choke point はありません。"
-        : `開始点（${starts.map((id) => nodeName(graph, id)).join("、")}）から ${targetName} への権限グラフです。ノードをクリックすると blast radius を表示します。`;
+          ? t.cutNoteText(
+              nodeName(graph, effectiveCutNode),
+              targetName,
+              cutResult.paths.length,
+              stats.paths.length,
+              cutResult.paths.length > 0,
+            )
+          : t.noChokeNote
+        : t.normalNote(
+            starts.map((id) => nodeName(graph, id)).join(t.joiner),
+            targetName,
+          );
 
   return (
     <div className={wrapper}>
-      <dl className={statsGrid} aria-label="グラフの統計">
+      <dl className={statsGrid} aria-label={t.statsAria}>
         <div className={statCard}>
-          <dt>{targetName} へのパス総数</dt>
-          <dd data-stat="paths">{stats.paths.length} 本</dd>
+          <dt>{t.pathsTotal(targetName)}</dt>
+          <dd data-stat="paths">{t.pathsValue(stats.paths.length)}</dd>
         </div>
         <div className={statCard}>
-          <dt>最短ホップ数</dt>
-          <dd data-stat="shortest">
-            {shortestHops === null ? "到達不能" : `${shortestHops} ホップ`}
-          </dd>
+          <dt>{t.shortestHops}</dt>
+          <dd data-stat="shortest">{t.hopsValue(shortestHops)}</dd>
         </div>
         <div className={statCard}>
           <dt>choke point</dt>
           <dd data-stat="choke">
-            {chokeNames.length > 0 ? chokeNames.join("、") : "なし"}
+            {chokeNames.length > 0 ? chokeNames.join(t.joiner) : t.none}
           </dd>
         </div>
       </dl>
 
-      <div className={buttonRow} role="group" aria-label="表示の切替">
-        {MODES.map((m) => (
+      <div className={buttonRow} role="group" aria-label={t.modesAria}>
+        {MODES.map((m, i) => (
           <button
             key={m.id}
             type="button"
@@ -730,7 +898,7 @@ export function AttackPathGraph() {
             }}
             disabled={m.id === "cut" && !stats.cutNode}
           >
-            {m.label}
+            {t.modes[i]}
           </button>
         ))}
       </div>
@@ -747,7 +915,7 @@ export function AttackPathGraph() {
         className={svgStyle}
         viewBox={`0 0 ${VIEW_W} ${VIEW_H}`}
         role="group"
-        aria-label="攻撃パスグラフの図"
+        aria-label={t.svgAria}
       >
         <defs>
           <marker
@@ -839,6 +1007,7 @@ export function AttackPathGraph() {
               cut={cut}
               selected={selected === n.id}
               onSelect={(id) => setSelected((cur) => (cur === id ? null : id))}
+              t={t}
             />
           );
         })}
@@ -846,27 +1015,36 @@ export function AttackPathGraph() {
 
       <div className={panel} aria-live="polite" data-testid="blast-radius">
         {!selected || !blast ? (
-          <p className={css({ color: "text.secondary" })}>
-            ノードをクリック（またはフォーカスして Enter）すると、そのノードの
-            blast radius（そこから到達可能なノード）を表示します。
-          </p>
+          <p className={css({ color: "text.secondary" })}>{t.hint}</p>
         ) : blast.removed ? (
           <p>
             <strong>{nodeName(graph, selected)}</strong>{" "}
-            は切断されているため、到達可能なノードはありません。
+            {t.removedText(nodeName(graph, selected))}
           </p>
         ) : (
           <>
             <p>
-              <strong>{nodeName(graph, selected)}</strong> の blast radius:
-              到達可能なノード {blast.count} 個
-              {blast.reachesTarget
-                ? `（${targetName} に到達可能）`
-                : `（${targetName} には到達不能）`}
+              {lang === "ja" ? (
+                <>
+                  <strong>{nodeName(graph, selected)}</strong> の blast radius:
+                  到達可能なノード {blast.count} 個
+                  {blast.reachesTarget
+                    ? `（${targetName} に到達可能）`
+                    : `（${targetName} には到達不能）`}
+                </>
+              ) : (
+                <>
+                  {t.blastLabel(nodeName(graph, selected))}{" "}
+                  {t.reachableCount(blast.count)}
+                  {blast.reachesTarget
+                    ? t.reachesTarget(targetName)
+                    : t.cannotReachTarget(targetName)}
+                </>
+              )}
             </p>
             {blast.labels.length > 0 && (
               <p className={css({ color: "text.secondary" })}>
-                {blast.labels.join("、")}
+                {blast.labels.join(t.joiner)}
               </p>
             )}
             {selected !== target && (
@@ -879,7 +1057,7 @@ export function AttackPathGraph() {
                     setMode("cut");
                   }}
                 >
-                  このノードを切断してみる
+                  {t.cutButton}
                 </button>
               </p>
             )}
