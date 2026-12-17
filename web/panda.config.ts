@@ -118,6 +118,15 @@ export default defineConfig({
             v: { value: { base: "#059669", _dark: "#10b981" } },
             recompute: { value: { base: "#ea580c", _dark: "#ea580c" } },
           },
+          // MCP extension map necessity groups (before / trust / medium /
+          // state). Same categorical set as kvCache; always paired with a
+          // text label (接続の前 / 行為者と信頼 / …), never color alone.
+          mcpMap: {
+            before: { value: { base: "#7c3aed", _dark: "#8b5cf6" } },
+            trust: { value: { base: "#0284c7", _dark: "#0ea5e9" } },
+            medium: { value: { base: "#059669", _dark: "#10b981" } },
+            state: { value: { base: "#ea580c", _dark: "#ea580c" } },
+          },
           aiGenerated: {
             bg: { value: { base: "#ede9fe", _dark: "#1e1b4b" } },
             text: { value: { base: "#5b21b6", _dark: "#a78bfa" } },

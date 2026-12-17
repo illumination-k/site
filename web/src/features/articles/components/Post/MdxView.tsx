@@ -16,6 +16,7 @@ import { ImageZoom } from "./ImageZoom";
 import { KvCacheAnimatorIsland } from "./KvCacheAnimatorIsland";
 import { KvMemoryCalculatorIsland } from "./KvMemoryCalculatorIsland";
 import type { Lang } from "./lang";
+import { McpExtensionMapIsland } from "./McpExtensionMapIsland";
 import { SetCoverPlaygroundIsland } from "./SetCoverPlaygroundIsland";
 import { Me, P5, P7, S5, S7, Seq, T7 } from "../Seq/Seq";
 
@@ -366,6 +367,7 @@ export default function MdView({ compiledMarkdown, lang = "ja" }: MdViewProps) {
           IdealSandboxDiagram: () => <IdealSandboxDiagramIsland lang={lang} />,
           KvCacheAnimator: () => <KvCacheAnimatorIsland lang={lang} />,
           KvMemoryCalculator: () => <KvMemoryCalculatorIsland lang={lang} />,
+          McpExtensionMap: () => <McpExtensionMapIsland lang={lang} />,
           SetCoverPlayground: SetCoverPlaygroundIsland,
           img: ImageZoom,
           pre: CodeBlock,
