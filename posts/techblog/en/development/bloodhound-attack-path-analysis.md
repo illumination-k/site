@@ -316,6 +316,8 @@ Alloy, however, checks the model, not the code itself. Extracting edges such as 
 
 Whereas BloodHound-style exploration uncovers "whether a path exists in the real environment" at operation time, this use verifies at design time "whether the design is such that no path can form." Because an agent's tool permissions and session partitioning are often decided before implementation, attack path analysis is well suited to moving back and forth between design time and operation time.
 
+Implementations that bring this idea to agent infrastructure have also begun to appear. AgentHound is an open-source offensive security framework that bills itself as "BloodHound for the agentic stack." Its collectors gather agent configurations and credentials, along with reachable resources such as MCP servers and model gateways, and its analysis server makes credential chains and paths to data exfiltration queryable as an attack graph. The target has shifted from AD to agent infrastructure, but the underlying structure of collection, semantics, and querying remains the same.
+
 ## Opinion: Judge Agent Permissions by Reachability, Too
 
 This chapter is the author's personal opinion, based on the facts presented so far.
@@ -349,6 +351,7 @@ The perspective of asking "how many hops from here to the important assets?" is 
 - [The lethal trifecta for AI agents (Simon Willison)](https://simonwillison.net/2025/Jun/16/the-lethal-trifecta/)
 - [Agents Rule of Two (Meta AI)](https://ai.meta.com/blog/agents-rule-of-two/)
 - [M365 Copilot: New Zero-Click AI Flaw Allows Corporate Data Theft (Infosecurity Magazine)](https://www.infosecurity-magazine.com/news/microsoft-365-copilot-zeroclick-ai/)
+- [AgentHound (GitHub)](https://github.com/adithyan-ak/agenthound)
 - [SpecterOps/AzureHound (GitHub)](https://github.com/SpecterOps/AzureHound)
 - [SpecterOps official site](https://specterops.io/)
 - [SpecterOps/BloodHound (GitHub)](https://github.com/SpecterOps/BloodHound)
