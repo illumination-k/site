@@ -2,6 +2,7 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import {
+  CLIENT_FORMS,
   CORE_PREMISES,
   FEEDBACK_ARCS,
   GROUP_IDS,
@@ -9,7 +10,7 @@ import {
   STAGES,
   stagesFor,
 } from "./McpExtensionMap";
-import type { StageId } from "./McpExtensionMap";
+import type { ClientForm, StageId } from "./McpExtensionMap";
 import { McpExtensionMapIsland } from "./McpExtensionMapIsland";
 
 function stage(id: StageId) {
@@ -26,6 +27,22 @@ function stageButton(container: HTMLElement, id: StageId): HTMLElement {
 
 function detail(): HTMLElement {
   return screen.getByTestId("mcp-extension-detail");
+}
+
+function formButton(container: HTMLElement, form: ClientForm): HTMLElement {
+  const el = container.querySelector<HTMLElement>(
+    `[data-client-form='${form}']`,
+  );
+  if (!el) throw new Error(`form button ${form} not found`);
+  return el;
+}
+
+function fitChip(container: HTMLElement, id: StageId): HTMLElement {
+  const el = stageButton(container, id).querySelector<HTMLElement>(
+    "[data-testid='mcp-stage-fit-chip']",
+  );
+  if (!el) throw new Error(`fit chip for ${id} not found`);
+  return el;
 }
 
 describe("Post/McpExtensionMap data", () => {
@@ -241,6 +258,52 @@ describe("Post/McpExtensionMap data", () => {
     expect(FEEDBACK_ARCS.filter((a) => a.labeled).map((a) => a.from)).toEqual([
       "apps",
     ]);
+  });
+
+  it("classifies the consequence of not supporting each stage", () => {
+    expect(
+      Object.fromEntries(STAGES.map((s) => [s.id, s.consequenceKind])),
+    ).toEqual({
+      cards: "degradation",
+      auth: "exclusion",
+      skills: "degradation",
+      execution: "exclusion",
+      events: "depends-on-use",
+      files: "depends-on-scale",
+      apps: "degradation",
+    });
+    for (const lang of ["en", "es"] as const) {
+      expect(stagesFor(lang).map((s) => s.consequenceKind)).toEqual(
+        STAGES.map((s) => s.consequenceKind),
+      );
+    }
+  });
+
+  it("gives every stage a fit level for all five client forms", () => {
+    expect(CLIENT_FORMS).toEqual(["desktop", "web", "mobile", "tui", "sdk"]);
+    for (const s of STAGES) {
+      expect(Object.keys(s.formFit).sort()).toEqual([...CLIENT_FORMS].sort());
+    }
+    expect(stage("apps").formFit.sdk).toBe("meaningless");
+    expect(stage("auth").formFit.sdk).toBe("required");
+    expect(
+      Object.fromEntries(
+        STAGES.map((s) => [s.id, CLIENT_FORMS.map((f) => s.formFit[f])]),
+      ),
+    ).toEqual({
+      cards: ["possible", "possible", "possible", "possible", "possible"],
+      auth: ["possible", "possible", "possible", "possible", "required"],
+      skills: ["possible", "possible", "possible", "possible", "possible"],
+      execution: ["possible", "possible", "degraded", "possible", "possible"],
+      events: ["possible", "possible", "degraded", "degraded", "possible"],
+      files: ["possible", "possible", "degraded", "possible", "possible"],
+      apps: ["possible", "possible", "degraded", "degraded", "meaningless"],
+    });
+    for (const lang of ["en", "es"] as const) {
+      stagesFor(lang).forEach((s, i) => {
+        expect(s.formFit).toEqual(STAGES[i].formFit);
+      });
+    }
   });
 
   it("localizes use cases with the same shape as Japanese", () => {
@@ -483,6 +546,117 @@ describe("Post/McpExtensionMap rendering", () => {
     for (const b of buttons) expect(b.getAttribute("type")).toBe("button");
   });
 
+  it("shows the consequence badge of the selected stage in the panel", () => {
+    const { container } = render(<McpExtensionMap />);
+    const expected = {
+      cards: "劣化型",
+      auth: "排除型",
+      skills: "劣化型",
+      execution: "排除型",
+      events: "用途依存",
+      files: "規模依存",
+      apps: "劣化型",
+    } satisfies Record<StageId, string>;
+    for (const s of STAGES) {
+      fireEvent.click(stageButton(container, s.id));
+      const line = screen.getByTestId("mcp-stage-consequence");
+      expect(line.textContent).toContain("非対応の帰結");
+      const badge = line.querySelector("[data-consequence]");
+      expect(badge?.getAttribute("data-consequence")).toBe(s.consequenceKind);
+      expect(badge?.textContent).toBe(expected[s.id]);
+    }
+  });
+
+  it("does not show the consequence or form fit lines for the core", () => {
+    render(<McpExtensionMap />);
+    expect(screen.queryByTestId("mcp-stage-consequence")).toBeNull();
+    expect(screen.queryByTestId("mcp-stage-form-fit")).toBeNull();
+  });
+
+  it("renders five client form buttons with desktop selected initially", () => {
+    const { container } = render(<McpExtensionMap />);
+    const switcher = screen.getByTestId("mcp-form-switch");
+    expect(switcher.textContent).toContain("クライアントの形態");
+    const buttons = Array.from(
+      switcher.querySelectorAll<HTMLElement>("button[data-client-form]"),
+    );
+    expect(buttons.map((b) => b.getAttribute("data-client-form"))).toEqual([
+      ...CLIENT_FORMS,
+    ]);
+    expect(buttons.map((b) => b.textContent)).toEqual([
+      "デスクトップ",
+      "Web",
+      "モバイル",
+      "TUI",
+      "SDK・ヘッドレス",
+    ]);
+    for (const b of buttons) expect(b.getAttribute("type")).toBe("button");
+    expect(formButton(container, "desktop").getAttribute("aria-pressed")).toBe(
+      "true",
+    );
+    for (const s of STAGES) {
+      expect(fitChip(container, s.id).getAttribute("data-fit")).toBe(
+        "possible",
+      );
+      expect(fitChip(container, s.id).textContent).toBe("可能");
+    }
+  });
+
+  it("updates the fit chips and the panel when the client form changes", () => {
+    const { container } = render(<McpExtensionMap />);
+    fireEvent.click(stageButton(container, "execution"));
+    const fitLine = () => screen.getByTestId("mcp-stage-form-fit");
+    expect(fitLine().textContent).toContain("デスクトップ");
+    expect(fitLine().textContent).toContain("可能");
+
+    fireEvent.click(formButton(container, "mobile"));
+    expect(formButton(container, "mobile").getAttribute("aria-pressed")).toBe(
+      "true",
+    );
+    expect(formButton(container, "desktop").getAttribute("aria-pressed")).toBe(
+      "false",
+    );
+    expect(fitChip(container, "execution").getAttribute("data-fit")).toBe(
+      "degraded",
+    );
+    expect(fitChip(container, "execution").textContent).toBe("劣化する");
+    expect(fitChip(container, "auth").textContent).toBe("可能");
+    expect(fitLine().textContent).toContain("モバイル");
+    expect(fitLine().textContent).toContain("劣化する");
+    // 形態を変えても段の選択は保たれる。
+    expect(
+      stageButton(container, "execution").getAttribute("aria-pressed"),
+    ).toBe("true");
+
+    fireEvent.click(formButton(container, "sdk"));
+    expect(fitChip(container, "apps").getAttribute("data-fit")).toBe(
+      "meaningless",
+    );
+    expect(fitChip(container, "apps").textContent).toBe("意味を持たない");
+    expect(fitChip(container, "auth").getAttribute("data-fit")).toBe(
+      "required",
+    );
+    expect(fitChip(container, "auth").textContent).toBe("対応が前提");
+
+    fireEvent.click(stageButton(container, "apps"));
+    expect(fitLine().textContent).toContain("SDK・ヘッドレス");
+    expect(
+      fitLine().querySelector("[data-fit]")?.getAttribute("data-fit"),
+    ).toBe("meaningless");
+    expect(fitLine().textContent).toContain("意味を持たない");
+  });
+
+  it("does not use list or code elements in any client form", () => {
+    const { container } = render(<McpExtensionMap />);
+    for (const f of CLIENT_FORMS) {
+      fireEvent.click(formButton(container, f));
+      for (const s of STAGES) {
+        fireEvent.click(stageButton(container, s.id));
+        expect(container.querySelectorAll("ol, ul, code")).toHaveLength(0);
+      }
+    }
+  });
+
   it("wraps the map in an island mount point", () => {
     const { container } = render(<McpExtensionMapIsland />);
     expect(
@@ -508,6 +682,65 @@ describe("Post/McpExtensionMap i18n", () => {
       expectNoJapanese(container);
     }
   }
+
+  function expectNoJapaneseInAnyForm(container: HTMLElement) {
+    for (const f of CLIENT_FORMS) {
+      fireEvent.click(formButton(container, f));
+      expectNoJapaneseInAnyStage(container);
+    }
+  }
+
+  it("localizes the consequence and client form labels in English", () => {
+    const { container } = render(<McpExtensionMap lang="en" />);
+    expect(screen.getByTestId("mcp-form-switch").textContent).toContain(
+      "Client form",
+    );
+    expect(
+      CLIENT_FORMS.map((f) => formButton(container, f).textContent),
+    ).toEqual(["Desktop", "Web", "Mobile", "TUI", "SDK / headless"]);
+
+    fireEvent.click(stageButton(container, "files"));
+    const consequence = screen.getByTestId("mcp-stage-consequence");
+    expect(consequence.textContent).toContain("If unsupported");
+    expect(consequence.textContent).toContain("Depends on scale");
+
+    fireEvent.click(formButton(container, "mobile"));
+    expect(screen.getByTestId("mcp-stage-form-fit").textContent).toContain(
+      "Degraded",
+    );
+    fireEvent.click(formButton(container, "sdk"));
+    expect(fitChip(container, "apps").textContent).toBe("Not applicable");
+    expect(fitChip(container, "auth").textContent).toBe("Assumed");
+    expect(fitChip(container, "cards").textContent).toBe("Possible");
+
+    expectNoJapaneseInAnyForm(container);
+  });
+
+  it("localizes the consequence and client form labels in Spanish", () => {
+    const { container } = render(<McpExtensionMap lang="es" />);
+    expect(screen.getByTestId("mcp-form-switch").textContent).toContain(
+      "Tipo de cliente",
+    );
+    expect(
+      CLIENT_FORMS.map((f) => formButton(container, f).textContent),
+    ).toEqual(["Escritorio", "Web", "Móvil", "TUI", "SDK / sin interfaz"]);
+
+    fireEvent.click(stageButton(container, "events"));
+    const consequence = screen.getByTestId("mcp-stage-consequence");
+    expect(consequence.textContent).toContain("Si no se admite");
+    expect(consequence.textContent).toContain("Depende del uso");
+
+    fireEvent.click(formButton(container, "tui"));
+    expect(screen.getByTestId("mcp-stage-form-fit").textContent).toContain(
+      "Degradado",
+    );
+    fireEvent.click(formButton(container, "sdk"));
+    expect(fitChip(container, "apps").textContent).toBe("No aplica");
+    expect(fitChip(container, "auth").textContent).toBe("Se asume");
+    expect(fitChip(container, "cards").textContent).toBe("Posible");
+
+    expectNoJapaneseInAnyForm(container);
+  });
 
   it("renders English without Japanese UI strings", () => {
     const { container } = render(<McpExtensionMap lang="en" />);

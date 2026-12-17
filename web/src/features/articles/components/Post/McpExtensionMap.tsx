@@ -18,7 +18,9 @@ import type { Lang } from "./lang";
  *
  * 中央のコアと環上の段ボタンはどれも button 要素で、選択した対象の詳細
  * （拡張ごとの識別子と段階、ユースケースのミニ図、コアに含めた場合に何が起きるか、
- * 前後とのつながり）を下部のパネルに表示する。依存を増やさないため描画は
+ * 前後とのつながり、非対応の帰結の分類）を下部のパネルに表示する。ループ図の上の
+ * 切替でクライアントの形態を選ぶと、各段ボタンとパネルにその形態での適合度が出る。
+ * 依存を増やさないため描画は
  * 素の HTML + SVG（装飾のみ）+ PandaCSS。
  */
 
@@ -34,6 +36,23 @@ export type StageId =
 
 /** 拡張の成熟段階。 */
 export type Maturity = "Stable" | "Beta" | "Experimental" | "Core";
+
+/**
+ * クライアントがその段の拡張に対応しない場合に何が起きるか（非対応の帰結）。
+ *
+ * - exclusion: 対応しないクライアントは、その仕事の流れから締め出される。
+ * - degradation: 仕事は続けられるが、体験や効率が落ちる。
+ * - depends-on-use: 帰結の重さが用途によって変わる。
+ * - depends-on-scale: 帰結の重さが扱うデータの規模によって変わる。
+ */
+export type ConsequenceKind =
+  "exclusion" | "degradation" | "depends-on-use" | "depends-on-scale";
+
+/** クライアントの形態。 */
+export type ClientForm = "desktop" | "web" | "mobile" | "tui" | "sdk";
+
+/** ある形態のクライアントが、その段の拡張に対応する適合度。 */
+export type FitLevel = "required" | "possible" | "degraded" | "meaningless";
 
 export interface ExtensionEntry {
   /** 拡張名（言語共通）。 */
@@ -90,6 +109,10 @@ export interface Stage {
   gapNote?: string;
   /** その拡張の具体的なユースケース。 */
   useCases: readonly UseCase[];
+  /** クライアントがこの段の拡張に対応しない場合の帰結の分類。 */
+  consequenceKind: ConsequenceKind;
+  /** クライアントの形態ごとの適合度。 */
+  formFit: Record<ClientForm, FitLevel>;
 }
 
 export const GROUP_IDS: readonly GroupId[] = [
@@ -97,6 +120,14 @@ export const GROUP_IDS: readonly GroupId[] = [
   "trust",
   "medium",
   "state",
+];
+
+export const CLIENT_FORMS: readonly ClientForm[] = [
+  "desktop",
+  "web",
+  "mobile",
+  "tui",
+  "sdk",
 ];
 
 export const CORE_PREMISES: readonly string[] = [
@@ -127,6 +158,14 @@ export const STAGES: readonly Stage[] = [
     connection:
       "流れの出発点です。ここで得た接続先と素性の情報が、次の認可でどの方式で臨むかを決める材料になります。",
     dashed: false,
+    consequenceKind: "degradation",
+    formFit: {
+      desktop: "possible",
+      web: "possible",
+      mobile: "possible",
+      tui: "possible",
+      sdk: "possible",
+    },
     useCases: [
       {
         title: "接続前にサーバーの素性を知る",
@@ -175,6 +214,14 @@ export const STAGES: readonly Stage[] = [
     connection:
       "Server Cards で得た情報を受けて、接続前に認可方式を選べます。認可が成立して初めて、後段の知識の取得や実行が組織の運用に載ります。",
     dashed: false,
+    consequenceKind: "exclusion",
+    formFit: {
+      desktop: "possible",
+      web: "possible",
+      mobile: "possible",
+      tui: "possible",
+      sdk: "required",
+    },
     useCases: [
       {
         title: "従業員は SSO だけで組織のサーバーにつながる",
@@ -233,6 +280,14 @@ export const STAGES: readonly Stage[] = [
     connection:
       "認可済みの接続の上で SKILL.md を読み込み、後段の実行でツールをどの手順と順序で使うかを決めます。",
     dashed: false,
+    consequenceKind: "degradation",
+    formFit: {
+      desktop: "possible",
+      web: "possible",
+      mobile: "possible",
+      tui: "possible",
+      sdk: "possible",
+    },
     useCases: [
       {
         title: "サーバーが手順書ごとツールを配る",
@@ -281,6 +336,14 @@ export const STAGES: readonly Stage[] = [
     coreBase: "tools/call",
     note: "この段の主体はコアの tools/call です。Tasks は仕事が長時間化した場合の拡張で、Elicitation はコア側の仕組みであり拡張ではありません。",
     dashed: false,
+    consequenceKind: "exclusion",
+    formFit: {
+      desktop: "possible",
+      web: "possible",
+      mobile: "degraded",
+      tui: "possible",
+      sdk: "possible",
+    },
     useCases: [
       {
         title: "数時間かかる調査をタスクとして返す",
@@ -348,6 +411,14 @@ export const STAGES: readonly Stage[] = [
     connection:
       "上流システムの変化を通知し、実行の段で新しい Tasks を起動する起点になります。呼ばれるのを待つ流れが、変化に反応する流れへ反転する段です。",
     dashed: false,
+    consequenceKind: "depends-on-use",
+    formFit: {
+      desktop: "possible",
+      web: "possible",
+      mobile: "degraded",
+      tui: "degraded",
+      sdk: "possible",
+    },
     useCases: [
       {
         title: "上流の変化が次のタスクを起動する",
@@ -385,6 +456,14 @@ export const STAGES: readonly Stage[] = [
       "ツールへの入力ファイルと、実行で生まれた大きな成果物の両方を、モデルを通さずに受け渡す段です。この図では実行の後ろに置いていますが、実際には実行の前後両側にまたがります。試作は公式の File Uploads WG が進めていますが、公式拡張一覧に載る拡張はまだ存在せず、ライフサイクルの中で空白になっている唯一の段です。",
     dashed: true,
     gapNote: "公式拡張はまだない空白",
+    consequenceKind: "depends-on-scale",
+    formFit: {
+      desktop: "possible",
+      web: "possible",
+      mobile: "degraded",
+      tui: "possible",
+      sdk: "possible",
+    },
     useCases: [
       {
         title: "大きな CSV をモデルを通さずに渡す",
@@ -425,6 +504,14 @@ export const STAGES: readonly Stage[] = [
     connection:
       "Tasks のハンドルを参照すれば進行中の仕事の状態を表示でき、完了後は同じ画面で結果を吟味できます。人間の目と手に戻る段ですが、終点ではありません。画面での操作が次のツール呼び出しを生み、流れは実行へ戻ります。",
     dashed: false,
+    consequenceKind: "degradation",
+    formFit: {
+      desktop: "possible",
+      web: "possible",
+      mobile: "degraded",
+      tui: "degraded",
+      sdk: "meaningless",
+    },
     useCases: [
       {
         title: "画面の操作が次のツール呼び出しになる",
@@ -1023,6 +1110,28 @@ const STRINGS = {
     connectionHeading: "前後とのつながり",
     useCaseHeading: "ユースケース",
     feedbackLabel: "実行へ戻る",
+    consequenceHeading: "非対応の帰結",
+    consequenceKinds: {
+      exclusion: "排除型",
+      degradation: "劣化型",
+      "depends-on-use": "用途依存",
+      "depends-on-scale": "規模依存",
+    } satisfies Record<ConsequenceKind, string>,
+    formHeading: "クライアントの形態",
+    forms: {
+      desktop: "デスクトップ",
+      web: "Web",
+      mobile: "モバイル",
+      tui: "TUI",
+      sdk: "SDK・ヘッドレス",
+    } satisfies Record<ClientForm, string>,
+    formFitHeading: (form: string) => `クライアントの形態（${form}）での適合度`,
+    fits: {
+      required: "対応が前提",
+      possible: "可能",
+      degraded: "劣化する",
+      meaningless: "意味を持たない",
+    } satisfies Record<FitLevel, string>,
   },
   en: {
     groupAria: "Overview of the MCP core and its extensions",
@@ -1058,6 +1167,28 @@ const STRINGS = {
     connectionHeading: "Connections to the stages before and after",
     useCaseHeading: "Use cases",
     feedbackLabel: "Back to execution",
+    consequenceHeading: "If unsupported",
+    consequenceKinds: {
+      exclusion: "Exclusion",
+      degradation: "Degradation",
+      "depends-on-use": "Depends on use",
+      "depends-on-scale": "Depends on scale",
+    } satisfies Record<ConsequenceKind, string>,
+    formHeading: "Client form",
+    forms: {
+      desktop: "Desktop",
+      web: "Web",
+      mobile: "Mobile",
+      tui: "TUI",
+      sdk: "SDK / headless",
+    } satisfies Record<ClientForm, string>,
+    formFitHeading: (form: string) => `Fit for the client form (${form})`,
+    fits: {
+      required: "Assumed",
+      possible: "Possible",
+      degraded: "Degraded",
+      meaningless: "Not applicable",
+    } satisfies Record<FitLevel, string>,
   },
   es: {
     groupAria: "Panorama del núcleo de MCP y sus extensiones",
@@ -1094,6 +1225,28 @@ const STRINGS = {
     connectionHeading: "Conexión con las etapas anterior y posterior",
     useCaseHeading: "Casos de uso",
     feedbackLabel: "Volver a la ejecución",
+    consequenceHeading: "Si no se admite",
+    consequenceKinds: {
+      exclusion: "Exclusión",
+      degradation: "Degradación",
+      "depends-on-use": "Depende del uso",
+      "depends-on-scale": "Depende de la escala",
+    } satisfies Record<ConsequenceKind, string>,
+    formHeading: "Tipo de cliente",
+    forms: {
+      desktop: "Escritorio",
+      web: "Web",
+      mobile: "Móvil",
+      tui: "TUI",
+      sdk: "SDK / sin interfaz",
+    } satisfies Record<ClientForm, string>,
+    formFitHeading: (form: string) => `Adecuación al tipo de cliente (${form})`,
+    fits: {
+      required: "Se asume",
+      possible: "Posible",
+      degraded: "Degradado",
+      meaningless: "No aplica",
+    } satisfies Record<FitLevel, string>,
   },
 } as const;
 
@@ -1561,6 +1714,100 @@ const actorChip = css({
 
 const flowArrow = css({ alignSelf: "center" });
 
+const consequenceBadge: Record<ConsequenceKind, string> = {
+  exclusion: css({
+    borderColor: "warning.text",
+    color: "warning.text",
+    bg: "warning.bg",
+  }),
+  degradation: css({
+    borderColor: "border.default",
+    color: "text.primary",
+    bg: "bg.elevated",
+    borderStyle: "dashed",
+  }),
+  "depends-on-use": css({
+    borderColor: "text.tertiary",
+    color: "text.secondary",
+    bg: "bg.surface",
+  }),
+  "depends-on-scale": css({
+    borderColor: "text.tertiary",
+    color: "text.secondary",
+    bg: "bg.surface",
+  }),
+};
+
+const fitBadge: Record<FitLevel, string> = {
+  required: css({
+    borderColor: "accent.primary",
+    color: "accent.hover",
+    bg: "accent.muted",
+  }),
+  possible: css({
+    borderColor: "border.default",
+    color: "text.primary",
+    bg: "bg.surface",
+  }),
+  degraded: css({
+    borderColor: "warning.text",
+    color: "warning.text",
+    bg: "warning.bg",
+    borderStyle: "dashed",
+  }),
+  meaningless: css({
+    borderColor: "text.tertiary",
+    color: "text.secondary",
+    bg: "bg.page",
+    borderStyle: "dashed",
+  }),
+};
+
+const labeledLine = css({
+  display: "flex",
+  flexWrap: "wrap",
+  alignItems: "center",
+  gap: 1.5,
+  fontSize: "xs",
+  color: "text.secondary",
+});
+
+const formSwitch = css({
+  display: "flex",
+  flexWrap: "wrap",
+  alignItems: "center",
+  gap: 1.5,
+  mb: 2,
+  fontSize: "xs",
+});
+
+const formSwitchTitle = css({
+  fontWeight: "bold",
+  color: "text.secondary",
+  mr: 1,
+});
+
+const formButton = css({
+  px: 2,
+  py: 1,
+  rounded: "md",
+  borderWidth: 1,
+  borderColor: "border.default",
+  bg: "bg.surface",
+  color: "text.primary",
+  fontSize: "xs",
+  lineHeight: 1.3,
+  cursor: "pointer",
+  _hover: { borderColor: "accent.primary" },
+  _focusVisible: focusRing,
+  "&[aria-pressed='true']": {
+    borderColor: "accent.primary",
+    bg: "accent.muted",
+    color: "accent.hover",
+    fontWeight: "bold",
+  },
+});
+
 /* ------------------------------------------------------------------ */
 /* 描画                                                                 */
 /* ------------------------------------------------------------------ */
@@ -1632,19 +1879,87 @@ function GroupLabel({
   );
 }
 
+function FitChip({
+  fit,
+  t,
+  className,
+}: {
+  fit: FitLevel;
+  t: Strings;
+  className?: string;
+}) {
+  return (
+    <span
+      className={cx(badgeBase, fitBadge[fit], className)}
+      data-fit={fit}
+      data-testid="mcp-stage-fit-chip"
+    >
+      {t.fits[fit]}
+    </span>
+  );
+}
+
+function ConsequenceBadge({ kind, t }: { kind: ConsequenceKind; t: Strings }) {
+  return (
+    <span
+      className={cx(badgeBase, consequenceBadge[kind])}
+      data-consequence={kind}
+    >
+      {t.consequenceKinds[kind]}
+    </span>
+  );
+}
+
+/** ループ図の上に置く、クライアントの形態の切替ボタン群。 */
+function FormSwitch({
+  form,
+  onChange,
+  t,
+}: {
+  form: ClientForm;
+  onChange: (form: ClientForm) => void;
+  t: Strings;
+}) {
+  return (
+    <div
+      className={formSwitch}
+      role="group"
+      aria-label={t.formHeading}
+      data-testid="mcp-form-switch"
+    >
+      <span className={formSwitchTitle}>{t.formHeading}</span>
+      {CLIENT_FORMS.map((f) => (
+        <button
+          key={f}
+          type="button"
+          className={formButton}
+          aria-pressed={form === f}
+          data-client-form={f}
+          onClick={() => onChange(f)}
+        >
+          {t.forms[f]}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 function StageButton({
   stage,
   index,
   selected,
   onSelect,
+  form,
   t,
 }: {
   stage: Stage;
   index: number;
   selected: boolean;
   onSelect: (id: StageId) => void;
+  form: ClientForm;
   t: Strings;
 }) {
+  const fit = stage.formFit[form];
   return (
     <button
       type="button"
@@ -1667,6 +1982,7 @@ function StageButton({
         badgeClassName={compactBadge}
       />
       <GroupLabel group={stage.group} t={t} className={compact} />
+      <FitChip fit={fit} t={t} className={compactBadge} />
       {stage.gapNote && (
         <span className={cx(gapNoteStyle, compact)}>{stage.gapNote}</span>
       )}
@@ -1828,10 +2144,12 @@ function UseCaseFlow({ useCase }: { useCase: UseCase }) {
 function StageDetail({
   stage,
   index,
+  form,
   t,
 }: {
   stage: Stage;
   index: number;
+  form: ClientForm;
   t: Strings;
 }) {
   return (
@@ -1841,6 +2159,19 @@ function StageDetail({
       </p>
       <p>
         <GroupLabel group={stage.group} t={t} />
+      </p>
+      <p className={labeledLine} data-testid="mcp-stage-consequence">
+        <span>{t.consequenceHeading}:</span>
+        <ConsequenceBadge kind={stage.consequenceKind} t={t} />
+      </p>
+      <p className={labeledLine} data-testid="mcp-stage-form-fit">
+        <span>{t.formFitHeading(t.forms[form])}:</span>
+        <span
+          className={cx(badgeBase, fitBadge[stage.formFit[form]])}
+          data-fit={stage.formFit[form]}
+        >
+          {t.fits[stage.formFit[form]]}
+        </span>
       </p>
       {stage.coreBase && (
         <p className={coreBaseStyle}>{t.coreBase(stage.coreBase)}</p>
@@ -1880,12 +2211,15 @@ export function McpExtensionMap({ lang = "ja" }: { lang?: Lang }) {
   const t = STRINGS[lang];
   const stages = stagesFor(lang);
   const [selection, setSelection] = useState<Selection>("core");
+  const [form, setForm] = useState<ClientForm>("desktop");
 
   const selectedIndex = stages.findIndex((s) => s.id === selection);
   const selectedStage = selectedIndex >= 0 ? stages[selectedIndex] : null;
 
   return (
     <div className={wrapper} role="group" aria-label={t.groupAria}>
+      <FormSwitch form={form} onChange={setForm} t={t} />
+
       <div className={loop}>
         <LoopRing stages={stages} t={t} />
 
@@ -1922,6 +2256,7 @@ export function McpExtensionMap({ lang = "ja" }: { lang?: Lang }) {
                   index={i}
                   selected={selection === stage.id}
                   onSelect={setSelection}
+                  form={form}
                   t={t}
                 />
               </div>
@@ -1946,7 +2281,12 @@ export function McpExtensionMap({ lang = "ja" }: { lang?: Lang }) {
         data-testid="mcp-extension-detail"
       >
         {selectedStage ? (
-          <StageDetail stage={selectedStage} index={selectedIndex} t={t} />
+          <StageDetail
+            stage={selectedStage}
+            index={selectedIndex}
+            form={form}
+            t={t}
+          />
         ) : (
           <>
             <p className={panelHeading}>{t.coreTitle}</p>
