@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   CORE_PREMISES,
+  FEEDBACK_ARCS,
   GROUP_IDS,
   McpExtensionMap,
   STAGES,
@@ -119,6 +120,142 @@ describe("Post/McpExtensionMap data", () => {
       expect(localized[0].extensions[0].identifier).toContain("SEP-2127");
     }
   });
+
+  it("gives every stage a language-neutral short label", () => {
+    expect(Object.fromEntries(STAGES.map((s) => [s.id, s.shortLabel]))).toEqual(
+      {
+        cards: "Server Cards",
+        auth: "EMA · OAuth CC",
+        skills: "Skills over MCP",
+        execution: "Tasks",
+        events: "Events",
+        files: "Files",
+        apps: "MCP Apps",
+      },
+    );
+    for (const lang of ["en", "es"] as const) {
+      expect(stagesFor(lang).map((s) => s.shortLabel)).toEqual(
+        STAGES.map((s) => s.shortLabel),
+      );
+    }
+  });
+
+  it("gives every stage use cases of four to five non-empty steps", () => {
+    for (const lang of ["ja", "en", "es"] as const) {
+      for (const s of stagesFor(lang)) {
+        expect(s.useCases.length).toBeGreaterThanOrEqual(1);
+        for (const u of s.useCases) {
+          expect(u.title.trim()).not.toBe("");
+          expect(u.steps.length).toBeGreaterThanOrEqual(4);
+          expect(u.steps.length).toBeLessThanOrEqual(5);
+          for (const step of u.steps) {
+            expect(step.actor.trim()).not.toBe("");
+            expect(step.text.trim()).not.toBe("");
+          }
+        }
+      }
+    }
+  });
+
+  it("has two use cases for authorization and execution only", () => {
+    expect(
+      Object.fromEntries(STAGES.map((s) => [s.id, s.useCases.length])),
+    ).toEqual({
+      cards: 1,
+      auth: 2,
+      skills: 1,
+      execution: 2,
+      events: 1,
+      files: 1,
+      apps: 1,
+    });
+  });
+
+  it("fixes the revised use-case steps", () => {
+    const cards = stage("cards").useCases[0].steps;
+    expect(cards[0].actor).toBe("MCPサーバー");
+    expect(cards[0].text).toContain("静的な Server Card");
+    expect(cards[2].text).toContain("ツール一覧は接続後に取得する");
+
+    const [ema, oauthCc] = stage("auth").useCases;
+    expect(ema.steps[2].actor).toBe("MCP側の認可サーバー");
+    expect(ema.steps[2].text).toContain("ID-JAG を検証");
+    expect(oauthCc.steps.map((s) => s.actor)).toEqual([
+      "夜間バッチ / CI",
+      "夜間バッチ / CI",
+      "MCPサーバー",
+      "夜間バッチ / CI",
+    ]);
+    expect(oauthCc.steps[1].text).toContain("ツールを呼び出す");
+    expect(oauthCc.steps[2].text).toContain("トークンを検証");
+
+    const skills = stage("skills").useCases[0].steps;
+    expect(skills[1].text).toContain("オンデマンド");
+
+    const [tasks, elicitation] = stage("execution").useCases;
+    expect(tasks.steps[1].text).toContain("taskId");
+    expect(tasks.steps[3].text).toContain("tasks/get");
+    expect(elicitation.steps[1].text).toContain("input_required");
+    expect(elicitation.steps[3].actor).toBe("クライアント");
+
+    const files = stage("files").useCases[0].steps;
+    expect(files[2].actor).toBe("MCPサーバー（コード実行環境）");
+    expect(files[3].actor).toBe("クライアント");
+
+    const apps = stage("apps").useCases[0].steps;
+    expect(apps[4].actor).toBe("アプリ / 人間");
+  });
+
+  it("keeps the revised steps aligned in English and Spanish", () => {
+    for (const lang of ["en", "es"] as const) {
+      const localized = Object.fromEntries(
+        stagesFor(lang).map((s) => [s.id, s]),
+      );
+      const oauthCc = localized.auth.useCases[1].steps;
+      expect(oauthCc[1].text).toMatch(
+        /^(Calls tools|Llama a las herramientas)/,
+      );
+      expect(oauthCc[2].text).toMatch(/^(Validates the token|Valida el token)/);
+      expect(localized.execution.useCases[0].steps[3].text).toContain(
+        "tasks/get",
+      );
+      expect(localized.execution.useCases[1].steps[1].text).toContain(
+        "input_required",
+      );
+      expect(localized.cards.useCases[0].steps[0].actor).toBe(
+        lang === "en" ? "MCP server" : "Servidor MCP",
+      );
+    }
+  });
+
+  it("defines feedback arcs from reaction and presentation back to execution", () => {
+    expect(FEEDBACK_ARCS.map((a) => [a.from, a.to])).toEqual([
+      ["events", "execution"],
+      ["apps", "execution"],
+    ]);
+    for (const a of FEEDBACK_ARCS) {
+      // 中心コア（半径約19）の外側、外周の環（半径36）の内側。
+      expect(a.radius).toBeGreaterThan(19);
+      expect(a.radius).toBeLessThan(36);
+    }
+    expect(FEEDBACK_ARCS.filter((a) => a.labeled).map((a) => a.from)).toEqual([
+      "apps",
+    ]);
+  });
+
+  it("localizes use cases with the same shape as Japanese", () => {
+    for (const lang of ["en", "es"] as const) {
+      stagesFor(lang).forEach((s, i) => {
+        const ja = STAGES[i].useCases;
+        expect(s.useCases.map((u) => u.steps.length)).toEqual(
+          ja.map((u) => u.steps.length),
+        );
+        expect(s.useCases.map((u) => Boolean(u.source))).toEqual(
+          ja.map((u) => Boolean(u.source)),
+        );
+      });
+    }
+  });
 });
 
 describe("Post/McpExtensionMap rendering", () => {
@@ -128,7 +265,8 @@ describe("Post/McpExtensionMap rendering", () => {
       screen.getByTestId("mcp-core-card").getAttribute("aria-pressed"),
     ).toBe("true");
     expect(detail().textContent).toContain("MCP コア（2026-07-28）");
-    expect(detail().textContent).toContain("上段はコアが前提とする性質");
+    expect(detail().textContent).toContain("中央はコアが前提とする性質");
+    expect(detail().textContent).toContain("ループ");
 
     const chips = Array.from(container.querySelectorAll("[data-premise]")).map(
       (el) => el.textContent,
@@ -172,9 +310,146 @@ describe("Post/McpExtensionMap rendering", () => {
   it("returns to the core guide when the core card is clicked", () => {
     const { container } = render(<McpExtensionMap />);
     fireEvent.click(stageButton(container, "apps"));
-    expect(detail().textContent).not.toContain("上段はコアが前提とする性質");
+    expect(detail().textContent).not.toContain("中央はコアが前提とする性質");
     fireEvent.click(screen.getByTestId("mcp-core-card"));
-    expect(detail().textContent).toContain("上段はコアが前提とする性質");
+    expect(detail().textContent).toContain("中央はコアが前提とする性質");
+  });
+
+  it("draws a closed loop ring with an arrow between every pair of stages", () => {
+    render(<McpExtensionMap />);
+    const ring = screen.getByTestId("mcp-loop-ring");
+    expect(ring.getAttribute("aria-hidden")).toBe("true");
+    expect(ring.querySelector("svg")?.getAttribute("viewBox")).toBe(
+      "0 0 100 100",
+    );
+    const arrows = Array.from(ring.querySelectorAll("[data-loop-arrow]")).map(
+      (el) => [el.getAttribute("data-from"), el.getAttribute("data-to")],
+    );
+    expect(arrows).toEqual([
+      ["cards", "auth"],
+      ["auth", "skills"],
+      ["skills", "execution"],
+      ["execution", "events"],
+      ["events", "files"],
+      ["files", "apps"],
+      ["apps", "cards"],
+    ]);
+  });
+
+  it("draws two inner feedback arcs back to execution with arrowheads", () => {
+    render(<McpExtensionMap />);
+    const ring = screen.getByTestId("mcp-loop-ring");
+    const arcs = Array.from(ring.querySelectorAll("[data-feedback-arrow]"));
+    expect(arcs).toHaveLength(2);
+    expect(
+      arcs.map((el) => [
+        el.tagName.toLowerCase(),
+        el.getAttribute("data-feedback-from"),
+        el.getAttribute("data-feedback-to"),
+      ]),
+    ).toEqual([
+      ["path", "events", "execution"],
+      ["path", "apps", "execution"],
+    ]);
+    for (const el of arcs) {
+      expect(el.getAttribute("d")).toMatch(/^M [\d.]+ [\d.]+ A /);
+      expect(el.getAttribute("stroke-dasharray")).not.toBeNull();
+    }
+    expect(ring.querySelectorAll("[data-feedback-head]")).toHaveLength(2);
+    // 外周の順方向の矢印7本はそのまま。
+    expect(ring.querySelectorAll("[data-loop-arrow]")).toHaveLength(7);
+
+    const labels = Array.from(
+      ring.querySelectorAll("[data-feedback-label]"),
+    ).map((el) => el.textContent);
+    expect(labels).toEqual(["実行へ戻る"]);
+    expect(
+      ring.querySelector(
+        "[data-feedback='apps-execution'] [data-feedback-label]",
+      )?.textContent,
+    ).toBe("実行へ戻る");
+  });
+
+  it("localizes the feedback arc label", () => {
+    const { unmount } = render(<McpExtensionMap lang="en" />);
+    expect(
+      screen.getByTestId("mcp-loop-ring").querySelector("[data-feedback-label]")
+        ?.textContent,
+    ).toBe("Back to execution");
+    unmount();
+    render(<McpExtensionMap lang="es" />);
+    expect(
+      screen.getByTestId("mcp-loop-ring").querySelector("[data-feedback-label]")
+        ?.textContent,
+    ).toBe("Volver a la ejecución");
+  });
+
+  it("places the stages clockwise on the ring starting from the top", () => {
+    const { container } = render(<McpExtensionMap />);
+    const pos = (id: StageId) => {
+      const item = stageButton(container, id).parentElement as HTMLElement;
+      return {
+        x: Number.parseFloat(item.style.left),
+        y: Number.parseFloat(item.style.top),
+      };
+    };
+    expect(pos("cards")).toEqual({ x: 50, y: 14 });
+    // 時計回り: 右上 → 右 → 右下 → 左下 → 左 → 左上
+    expect(pos("auth").x).toBeGreaterThan(50);
+    expect(pos("skills").x).toBeGreaterThan(pos("auth").x);
+    expect(pos("execution").y).toBeGreaterThan(pos("skills").y);
+    expect(pos("events").x).toBeLessThan(50);
+    expect(pos("files").x).toBeLessThan(pos("events").x);
+    expect(pos("apps").y).toBeLessThan(pos("files").y);
+    expect(pos("execution").y).toBeCloseTo(pos("events").y);
+  });
+
+  it("keeps stage buttons concise with the short label, badge and group", () => {
+    const { container } = render(<McpExtensionMap />);
+    const auth = stageButton(container, "auth");
+    expect(auth.textContent).toContain("認可");
+    expect(auth.textContent).toContain("EMA · OAuth CC");
+    expect(auth.querySelectorAll("[data-maturity='Stable']")).toHaveLength(1);
+    expect(auth.querySelector("[data-group='trust']")).not.toBeNull();
+    expect(auth.textContent).not.toContain("io.modelcontextprotocol");
+  });
+
+  it("opens the selected stage's use cases as flow diagrams", () => {
+    const { container } = render(<McpExtensionMap />);
+    expect(screen.queryAllByTestId("mcp-usecase")).toHaveLength(0);
+
+    fireEvent.click(stageButton(container, "execution"));
+    expect(detail().textContent).toContain("ユースケース");
+    const useCases = screen.getAllByTestId("mcp-usecase");
+    expect(useCases).toHaveLength(2);
+
+    const first = useCases[0];
+    expect(first.textContent).toContain("数時間かかる調査をタスクとして返す");
+    expect(first.textContent).toContain("ZoomInfo");
+    const steps = first.querySelectorAll("[data-testid='mcp-usecase-step']");
+    expect(steps).toHaveLength(4);
+    expect(
+      Array.from(steps).map((el) =>
+        el.querySelector("[data-actor]")?.getAttribute("data-actor"),
+      ),
+    ).toEqual(["エージェント", "MCPサーバー", "MCPサーバー", "エージェント"]);
+    expect(steps[0].textContent).toContain(
+      "tools/call で深いアカウント調査を依頼する",
+    );
+    expect(useCases[1].textContent).toContain("Elicitation");
+
+    fireEvent.click(stageButton(container, "apps"));
+    const appSteps = screen.getAllByTestId("mcp-usecase-step");
+    expect(appSteps).toHaveLength(5);
+    expect(appSteps[4].textContent).toContain("ループに戻る");
+  });
+
+  it("does not use list or code elements in the panel", () => {
+    const { container } = render(<McpExtensionMap />);
+    for (const s of STAGES) {
+      fireEvent.click(stageButton(container, s.id));
+      expect(container.querySelectorAll("ol, ul, code")).toHaveLength(0);
+    }
   });
 
   it("shows all four group names in the legend", () => {
@@ -241,6 +516,8 @@ describe("Post/McpExtensionMap i18n", () => {
     ).toBeGreaterThan(0);
     expectNoJapaneseInAnyStage(container);
     expect(detail().textContent).toContain("Presentation");
+    expect(detail().textContent).toContain("Use cases");
+    expect(detail().textContent).toContain("(back to the loop)");
   });
 
   it("renders Spanish without Japanese UI strings", () => {
@@ -248,5 +525,7 @@ describe("Post/McpExtensionMap i18n", () => {
     expect(screen.getAllByText("Medio y destino").length).toBeGreaterThan(0);
     expectNoJapaneseInAnyStage(container);
     expect(detail().textContent).toContain("Presentación");
+    expect(detail().textContent).toContain("Casos de uso");
+    expect(detail().textContent).toContain("(vuelve al bucle)");
   });
 });
