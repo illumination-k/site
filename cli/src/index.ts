@@ -318,7 +318,7 @@ yargs(hideBin(process.argv))
       logger.info({ orcidId, output }, "Starting ORCID profile dump");
       const profile = await fetchOrcidProfile(orcidId);
       const { writeFile } = await import("node:fs/promises");
-      await writeFile(output, JSON.stringify(profile, null, 2));
+      await writeFile(output, `${JSON.stringify(profile, null, 2)}\n`);
       logger.info({ output }, "ORCID profile dump complete");
     }),
   )
