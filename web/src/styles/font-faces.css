@@ -1,0 +1,12 @@
+/*
+ * @font-face declarations only. Loaded as a separate, non-render-blocking
+ * stylesheet from BaseLayout (via `?url`), so ~100 KB of unicode-range rules
+ * do not delay first paint. Faces use `font-display: swap`, so text renders in
+ * the fallback font first either way.
+ *
+ * Noto Sans JP is the variable build: one @font-face per subset covers every
+ * weight, instead of one per subset *per weight* with the static package.
+ */
+@import "@fontsource-variable/noto-sans-jp/wght.css";
+@import "@fontsource-variable/caveat/wght.css";
+@import "@fontsource/baskervville/400.css";
