@@ -115,7 +115,7 @@ cargo new work
 ## 実行
 
 これで、`docker-compose up`でjupyterが起動するはずです。
-以下のように補完が効くようになります。
+以下のように補完が機能するようになります。
 
 ![evxcr_jupyter_lsp_example](../../../public/evcxr_jupyter_lsp.PNG)
 

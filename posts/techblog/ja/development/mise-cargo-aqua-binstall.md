@@ -111,7 +111,7 @@ aquaとcargo-binstallの両方がGitHub API / Releasesにアクセスする。�
 
 ### prebuilt が存在しないクレート
 
-全てのcrateがbinstall対応しているわけではない。対応していないcrateを指定した場合、cargo-binstallは最終的に `cargo install` にフォールバックする（つまり遅くなる）。これを強制的に禁止したければ `--strategies crate-meta-data,quick-install`（`compile` を含めない）を渡すか、miseの `cargo.binstall` を `force` にする運用がある。今回の3ツールはすべてprebuiltまたはQuickInstallが効くので気にしなくてよかった。
+全てのcrateがbinstall対応しているわけではない。対応していないcrateを指定した場合、cargo-binstallは最終的に `cargo install` にフォールバックする（つまり遅くなる）。これを強制的に禁止したければ `--strategies crate-meta-data,quick-install`（`compile` を含めない）を渡すか、miseの `cargo.binstall` を `force` にする運用がある。今回の3ツールはすべてprebuiltまたはQuickInstallが利用できるので気にしなくてよかった。
 
 ### aqua registry の版
 
@@ -126,7 +126,7 @@ aquaとcargo-binstallの両方がGitHub API / Releasesにアクセスする。�
 - miseのcargoバックエンドは **cargo-binstall が PATH にあるかどうか** で体感速度が大きく変わる
 - cargo-binstall自体の投入には **aqua バックエンド**（mise組み込み）が最速で、prebuiltバイナリを直接取ってこられる
 - `mise.toml` の `depends` で順序を宣言しておけば、初回 `mise install` だけで全部がprebuiltで揃う
-- 実測では3ツールの並列mise installが **42倍高速**。CIのキャッシュミス時や新規開発者のセットアップで効いてくる
+- 実測では3ツールの並列mise installが **42倍高速**。CIのキャッシュミス時や新規開発者のセットアップで効果が大きい
 
 Rust製CLIをmiseで管理している人はとりあえず1行足すだけで恩恵があるので、試してみる価値はあるはず。
 

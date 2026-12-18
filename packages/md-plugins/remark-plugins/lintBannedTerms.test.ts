@@ -96,6 +96,57 @@ describe("remarkLintBannedTerms", () => {
       expect(vfile.messages).toHaveLength(1);
       expect(vfile.messages[0].message).toContain("行き先");
     });
+
+    it("detects 効く with message and ruleId", async () => {
+      const vfile = await createProcessor().process(
+        "この設定が効くため、導入が進みます。",
+      );
+      expect(vfile.messages).toHaveLength(1);
+      expect(vfile.messages[0].message).toBe(
+        "「効く」は使用できません。「有効である」と記述するか、効果そのものを具体的に記述してください",
+      );
+      expect(vfile.messages[0].ruleId).toBe(RULE_ID);
+    });
+
+    it("detects the 効き inflection, including 効き目", async () => {
+      const vfile = await createProcessor().process(
+        "その効き目がよく分かります。代替の効きにくい要求もあります。",
+      );
+      expect(vfile.messages).toHaveLength(1);
+      expect(vfile.messages[0].message).toContain("効く");
+    });
+
+    it("detects the 効い inflection", async () => {
+      const vfile = await createProcessor().process(
+        "設定が効いているつもりで、実際には効いていません。",
+      );
+      expect(vfile.messages).toHaveLength(1);
+      expect(vfile.messages[0].message).toContain("効く");
+    });
+
+    it("detects the 効か inflection", async () => {
+      const vfile = await createProcessor().process(
+        "型の補完が効かないので、明記する必要があります。",
+      );
+      expect(vfile.messages).toHaveLength(1);
+      expect(vfile.messages[0].message).toContain("効く");
+    });
+
+    it("detects the 効け inflection", async () => {
+      const vfile = await createProcessor().process(
+        "この方法が効けば十分です。",
+      );
+      expect(vfile.messages).toHaveLength(1);
+      expect(vfile.messages[0].message).toContain("効く");
+    });
+
+    it("detects the 効こ inflection", async () => {
+      const vfile = await createProcessor().process(
+        "効こうにも効かないケースがあります。",
+      );
+      expect(vfile.messages).toHaveLength(1);
+      expect(vfile.messages[0].message).toContain("効く");
+    });
   });
 
   describe("should NOT report", () => {
@@ -123,6 +174,27 @@ describe("remarkLintBannedTerms", () => {
     it("ignores banned terms in inline code", async () => {
       const vfile = await createProcessor().process(
         "用語 `作り手` と `壊れる` は避けてください。",
+      );
+      expect(vfile.messages).toHaveLength(0);
+    });
+
+    it("ignores established nouns containing 効 such as 効果 and 効率", async () => {
+      const vfile = await createProcessor().process(
+        "この方法は効果が高く、効率もよい。効力と効用、効能についても示されています。",
+      );
+      expect(vfile.messages).toHaveLength(0);
+    });
+
+    it("ignores 有効 and 無効 because they are not inflections of 効く", async () => {
+      const vfile = await createProcessor().process(
+        "設定は有効になっており、無効化もできます。有効なユーザーのみ対象です。",
+      );
+      expect(vfile.messages).toHaveLength(0);
+    });
+
+    it("ignores 効く in fenced code blocks and inline code", async () => {
+      const vfile = await createProcessor().process(
+        "```ts\n// 両方効く\n```\n\n用語 `効く` は避けてください。",
       );
       expect(vfile.messages).toHaveLength(0);
     });
