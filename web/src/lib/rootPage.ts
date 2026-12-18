@@ -10,12 +10,11 @@ import {
 /**
  * Entry page for the bare origin.
  *
- * The site is a static export, so there is no server to issue a 3xx. Instead
- * `pages/index.astro` renders a real document that says where the content
- * lives: a canonical pointing at the default locale, hreflang for every
- * locale, and a zero-delay meta refresh (plus a plain link) to move visitors
- * along. Crawlers fetching `https://illumination-k.dev/` get a titled,
- * described page instead of an empty shell.
+ * In production Cloudflare Pages answers `/` with a 302 to the default locale
+ * (`public/_redirects`), so visitors never see a page here. Where `_redirects`
+ * is not applied (e.g. `serve out`), `pages/index.astro` is the fallback: a
+ * real document with a canonical pointing at the default locale, hreflang for
+ * every locale, and a zero-delay meta refresh (plus a plain link).
  */
 export const DEFAULT_LOCALE_PATH = `/${defaultLocale}`;
 
