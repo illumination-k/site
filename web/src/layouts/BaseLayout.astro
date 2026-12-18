@@ -1,6 +1,8 @@
 ---
 import "@/styles/globals.css";
 import "@/styles/fonts.css";
+// Emitted as its own asset and loaded asynchronously (see <head>).
+import fontFacesHref from "@/styles/font-faces.css?url";
 
 import { css } from "@/styled-system/css";
 
@@ -38,6 +40,20 @@ const CANONICAL_HOSTNAME = new URL(Astro.site ?? "https://illumination-k.dev")
     <link rel="icon" href="/favicon.ico" sizes="48x48" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <!--
+      @font-face rules are large (one per unicode-range subset) but not needed
+      for first paint: faces use font-display: swap. Load them without blocking
+      render, and fall back to a normal stylesheet when JS is off.
+    -->
+    <link
+      rel="preload"
+      href={fontFacesHref}
+      as="style"
+      onload="this.onload=null;this.rel='stylesheet'"
+    />
+    <noscript>
+      <link rel="stylesheet" href={fontFacesHref} />
+    </noscript>
     <script is:inline>
       (function () {
         try {

@@ -264,12 +264,12 @@ importers:
       '@fontsource-variable/caveat':
         specifier: ^5.3.0
         version: 5.3.0
+      '@fontsource-variable/noto-sans-jp':
+        specifier: ^5.3.2
+        version: 5.3.2
       '@fontsource/baskervville':
         specifier: ^5.3.0
         version: 5.3.0
-      '@fontsource/noto-sans-jp':
-        specifier: ^5.3.1
-        version: 5.3.1
       '@heroicons/react':
         specifier: ^2.2.0
         version: 2.2.0(react@19.2.4)
@@ -1537,11 +1537,11 @@ packages:
   '@fontsource-variable/caveat@5.3.0':
     resolution: {integrity: sha512-Q3mjghoYIlXgwqBPJKZ4q6f3zu921Gq7UU76r9Z+NAmhapHfX130GIFpOCYf8vt2SIcgCi9RHDT7anfJKg/kiA==}
 
+  '@fontsource-variable/noto-sans-jp@5.3.2':
+    resolution: {integrity: sha512-cTSTDvPrhRmsn1Ks55chkQ364Tem6a0MVrFhgscMPf62CP6+vK27s3mLSZMyB0hwte7HafZ+g1EBtltPZGaJIA==}
+
   '@fontsource/baskervville@5.3.0':
     resolution: {integrity: sha512-0o7Qw+CNjV9WCXrS6+Kmwxc3UANTg1PoiTKWk4p9u/sqWRc8DzKZij3UGcOM4h1xZMFm3pQkesSL0MzNNYnXEA==}
-
-  '@fontsource/noto-sans-jp@5.3.1':
-    resolution: {integrity: sha512-9NNBB/M9PextLYVXGSfIaLZsPnrt5UDw8g2B6T0M775H2yb/oekApSjuS1XKOP7FPcMMEnTavR5rJGDM66qKtA==}
 
   '@fortawesome/fontawesome-free@6.7.2':
     resolution: {integrity: sha512-JUOtgFW6k9u4Y+xeIaEiLr3+cjoUPiAuLXoyKOJSia6Duzb7pq+A76P9ZdPDoAoxHdHzq6gE9/jKBGXlZT8FbA==}
@@ -9481,9 +9481,9 @@ snapshots:
 
   '@fontsource-variable/caveat@5.3.0': {}
 
-  '@fontsource/baskervville@5.3.0': {}
+  '@fontsource-variable/noto-sans-jp@5.3.2': {}
 
-  '@fontsource/noto-sans-jp@5.3.1': {}
+  '@fontsource/baskervville@5.3.0': {}
 
   '@fortawesome/fontawesome-free@6.7.2': {}
 

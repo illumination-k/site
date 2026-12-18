@@ -6,7 +6,13 @@
 #
 # Order matters (first match wins): exact matches -> deeper paths -> shallower paths.
 # Intentionally NOT redirected: /paperstream/* (retired feature; keep 404 to avoid
-# soft 404s), / (handled by index page), /rss/* (unchanged paths).
+# soft 404s), /rss/* (unchanged paths).
+
+# Bare origin -> default locale. Done here (server-side 302) rather than only by
+# the meta-refresh page in src/pages/index.astro, which painted a bare
+# "illumination-k.dev" link before navigating. 302 so the default locale can
+# change later. index.astro stays as the fallback (local `serve out`, etc.).
+/                         /ja                          302
 
 # Tag network (must precede /techblog/tag/:tag)
 /techblog/tag/network     /ja/techblog/tag/network     301
