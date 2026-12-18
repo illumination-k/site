@@ -65,7 +65,7 @@ export interface ExtensionEntry {
    */
   unlistedSep?: string;
   stage: Maturity;
-  /** 段階の行き先（Beta から Core へ取り込まれる予定など）。 */
+  /** 段階の移行先（Beta から Core へ取り込まれる予定など）。 */
   destination?: Maturity;
   /** 公式拡張かどうか。 */
   official: boolean;
