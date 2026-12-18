@@ -22,6 +22,11 @@ import type { Lang } from "./lang";
  * 切替でクライアントの形態を選ぶと、各段ボタンとパネルにその形態での適合度が出る。
  * 依存を増やさないため描画は
  * 素の HTML + SVG（装飾のみ）+ PandaCSS。
+ *
+ * モバイル幅（md 未満）では環が小さくなり、段ボタンの付随情報（群ラベル、
+ * 形態適合度、空白の注記）とコアの前提チップ、フィードバック弧のラベルを
+ * 省略する。いずれも選択中の詳細パネル側で確認できる情報であり、md 以上では
+ * 従来どおり全て表示する。
  */
 
 /* ------------------------------------------------------------------ */
@@ -1351,6 +1356,9 @@ const ringLayer = css({
 const feedbackLayer = css({ color: "accent.primary" });
 
 const feedbackLabelStyle = css({
+  // モバイル幅では弧の内側にラベルを置く余地がなく、隣接する段ボタンに
+  // 隠れてしまうため省略する（弧そのものは残る）。
+  display: { base: "none", md: "inline" },
   fontSize: "2.2px",
   fontWeight: "bold",
   fill: "currentColor",
@@ -1401,7 +1409,8 @@ const premisesLabel = css({
 });
 
 const premiseRow = css({
-  display: "flex",
+  // モバイル幅ではコアの円が小さく、チップが円からはみ出すため省略する。
+  display: { base: "none", md: "flex" },
   flexWrap: "wrap",
   justifyContent: "center",
   gap: { base: 0.5, md: 1 },
@@ -1442,12 +1451,12 @@ const stageButton = css({
   display: "flex",
   flexDirection: "column",
   alignItems: "flex-start",
-  gap: { base: 0.5, md: 1 },
+  gap: { base: 0.25, md: 1 },
   w: "full",
   minWidth: 0,
   overflow: "hidden",
   pt: { base: 1.5, md: 2.5 },
-  pb: { base: 1, md: 2 },
+  pb: { base: 0.5, md: 2 },
   px: { base: 1, md: 2 },
   rounded: "lg",
   fontSize: { base: "0.625rem", md: "xs" },
@@ -1493,6 +1502,9 @@ const groupBg: Record<GroupId, string> = {
 const stageTitle = css({
   fontWeight: "bold",
   fontSize: { base: "0.6875rem", md: "sm" },
+  // モバイル幅では段名が途中で折り返してボタンが縦に伸び、隣接ボタンと
+  // 重なるため、折り返さない（「6 受け渡し」程度の長さは1行に収まる）。
+  whiteSpace: { base: "nowrap", md: "normal" },
 });
 
 const shortLabelStyle = css({ fontWeight: "semibold" });
@@ -1500,7 +1512,18 @@ const shortLabelStyle = css({ fontWeight: "semibold" });
 /** 環上のボタン内では、バッジや群ラベルをボタンの文字サイズに合わせる。 */
 const compact = css({ fontSize: "inherit" });
 
-const compactBadge = css({ fontSize: { base: "0.5625rem", md: "0.625rem" } });
+const compactBadge = css({
+  fontSize: { base: "0.5rem", md: "0.625rem" },
+  // 狭いボタン内でバッジの文字列が単語の途中で折り返されないようにする。
+  whiteSpace: "nowrap",
+});
+
+/**
+ * 段ボタンの付随情報の包み。モバイル幅ではボタンの高さが隣接ボタンとの
+ * 間隔を超えて重なってしまうため表示せず、md 以上では display: contents で
+ * 包みを消して従来のレイアウトのまま表示する。
+ */
+const buttonMeta = css({ display: { base: "none", md: "contents" } });
 
 const stageNumber = css({
   display: "inline-block",
@@ -1981,10 +2004,16 @@ function StageButton({
         t={t}
         badgeClassName={compactBadge}
       />
-      <GroupLabel group={stage.group} t={t} className={compact} />
-      <FitChip fit={fit} t={t} className={compactBadge} />
+      <span className={buttonMeta}>
+        <GroupLabel group={stage.group} t={t} className={compact} />
+      </span>
+      <span className={buttonMeta}>
+        <FitChip fit={fit} t={t} className={compactBadge} />
+      </span>
       {stage.gapNote && (
-        <span className={cx(gapNoteStyle, compact)}>{stage.gapNote}</span>
+        <span className={buttonMeta}>
+          <span className={cx(gapNoteStyle, compact)}>{stage.gapNote}</span>
+        </span>
       )}
     </button>
   );
