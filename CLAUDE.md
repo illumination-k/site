@@ -64,7 +64,7 @@ pnpm cli <command>               # e.g. pnpm cli dump, pnpm cli rss, pnpm cli og
 
 # Aggregate mise tasks (defined in .mise.toml)
 mise run fmt                     # dprint fmt + mise fmt + pnpm format
-mise run lint                    # dprint check + actionlint + ghalint + zizmor + pnpm lint
+mise run lint                    # dprint check + actionlint + ghalint + zizmor + pinact + pnpm lint
 ```
 
 The granular dump/og scripts (`cli:dump:techblog`, `cli:og:techblog`, …) exist in the root `package.json` if you need to run just one step.
@@ -88,7 +88,7 @@ The granular dump/og scripts (`cli:dump:techblog`, `cli:og:techblog`, …) exist
 - **TypeScript** — each package runs `tsc --noEmit` as part of its `lint` script.
 - **textlint** — prose linting with `preset-ai-writing`, `preset-ja-spacing`, `preset-ja-technical-writing` (config in `.textlintrc.json`).
 - **sort-package-json** — keeps root / web / packages `package.json` sorted.
-- **actionlint + ghalint + zizmor** — GitHub Actions linting (wired into `mise run lint`).
+- **actionlint + ghalint + zizmor + pinact** — GitHub Actions linting (pinact checks that actions are pinned to commit SHAs) (wired into `mise run lint`).
 - **pre-commit** (`prek`) — managed via mise post-install hook (`.pre-commit-config.yaml`).
 
 ## Testing
@@ -104,7 +104,7 @@ The granular dump/og scripts (`cli:dump:techblog`, `cli:og:techblog`, …) exist
 ## Key Conventions
 
 - **TypeScript throughout.** Zod schemas in `packages/common/` are the source of truth for post/data shapes — update them there, not ad-hoc elsewhere.
-- **Tool versions** (`.mise.toml`): Node 22, pnpm 10, dprint 0.50, plus actionlint / ghalint / zizmor / prek / playwright CLI. `packageManager` is pinned to `pnpm@10.33.0` in the root `package.json`.
+- **Tool versions** (`.mise.toml` + `mise.lock`): exact versions, installed via the aqua backend wherever possible (dprint, actionlint, ghalint, pinact, zizmor, prek, pnpm); Node 24 (core) and playwright CLI (npm) otherwise. `locked = true`, so after changing a version run `mise lock --platform linux-x64,linux-arm64,macos-arm64,macos-x64` to refresh checksums for Linux and macOS. `packageManager` is pinned to `pnpm@10.33.0` in the root `package.json`.
 - **pnpm workspace hardening**: `pnpm-workspace.yaml` enables `blockExoticSubdeps`, `minimumReleaseAge: 1440` (1 day), `trustPolicy: no-downgrade`, and an explicit `onlyBuiltDependencies` allowlist (biome, swc, esbuild, sharp, unrs-resolver, workerd). Be aware when adding dependencies.
 - **Multi-language content** via the `lang` front-matter field; posts live at `posts/techblog/{lang}/{category}/…` and are routed under `/[locale]/…`.
 - **Images** are downloaded (if remote) and converted to AVIF by the CLI during `dump`, landing in `web/public/{category}/`.

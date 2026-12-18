@@ -13,6 +13,8 @@
     "**/dump",
     "web/src/**",
     "pnpm-lock.yaml",
+    "mise.lock",
+    ".mise/locks",
     "packages/ipynb2md/assets/output"
   ],
   "yaml": {
