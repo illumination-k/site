@@ -108,6 +108,10 @@ const ISLANDS: Record<
     import("@/features/articles/components/Post/kv-cache/KvMemoryCalculator").then(
       (m) => m.KvMemoryCalculator,
     ),
+  "mcp-extension-map": () =>
+    import("@/features/articles/components/Post/McpExtensionMap").then(
+      (m) => m.McpExtensionMap,
+    ),
 };
 
 async function hydrateIslands() {
