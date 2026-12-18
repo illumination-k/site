@@ -12,6 +12,7 @@ import {
   FigureDirective,
   attachIdToHeadings,
   codeTitle,
+  lintBannedTerms,
   lintDirectiveSyntax,
   lintNoEmDash,
   lintUnrenderedEmphasis,
@@ -52,9 +53,11 @@ export const REMARK_LINT_PLUGINS = [
   lintUnrenderedEmphasis,
   lintDirectiveSyntax,
   lintNoEmDash,
+  lintBannedTerms,
 ];
 
 export {
+  lintBannedTerms,
   lintDirectiveSyntax,
   lintNoEmDash,
   lintUnrenderedEmphasis,
