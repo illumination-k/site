@@ -430,7 +430,7 @@ export const STAGES: readonly Stage[] = [
           { actor: "MCPサーバー", text: "変化を検知してイベントを用意する" },
           {
             actor: "クライアント",
-            text: "購読済みのイベントを poll、push、webhook のいずれかで受け取る（カーソル対応の場合は続きから再開できる）",
+            text: "購読済みのイベントを poll、push、webhook のいずれかで受け取る",
           },
           { actor: "エージェント", text: "通知を起点に新しいタスクを起動する" },
         ],
@@ -453,7 +453,7 @@ export const STAGES: readonly Stage[] = [
     ifInCore:
       "ファイルのバイト列をモデルのコンテキストに通す形が標準になると、大きなデータを受け渡すたびにコンテキストとコストを消費します。モデルを通さないデータの通り道は、コアではなく draft 段階の試作として検証が進んでいます。",
     connection:
-      "ツールへの入力ファイルと、実行で生まれた大きな成果物の両方を、モデルを通さずに受け渡す段です。この図では実行の後ろに置いていますが、実際には実行の前後両側にまたがります。試作は公式の File Uploads WG が進めていますが、公式拡張一覧に載る拡張はまだ存在せず、ライフサイクルの中で空白になっている唯一の段です。",
+      "ツールへの入力ファイルと、実行で生まれた大きな成果物の両方を、モデルを通さずに受け渡す段です。試作は公式の File Uploads WG が進めていますが、公式拡張一覧に載る拡張はまだ存在せず、ライフサイクルの中で空白になっている唯一の段です。",
     dashed: true,
     gapNote: "公式拡張はまだない空白",
     consequenceKind: "depends-on-scale",
@@ -480,7 +480,7 @@ export const STAGES: readonly Stage[] = [
           },
           {
             actor: "クライアント",
-            text: "モデルを通さずにレポートを取得する（クラウドストレージへの保存も可能）",
+            text: "モデルを通さずにレポートを取得する",
           },
         ],
       },
@@ -739,7 +739,7 @@ const STAGE_TEXT: Record<Exclude<Lang, "ja">, Record<StageId, StageText>> = {
             },
             {
               actor: "Client",
-              text: "Receives subscribed events via poll, push, or webhook (and can resume where it left off if cursors are supported)",
+              text: "Receives subscribed events via poll, push, or webhook",
             },
             {
               actor: "Agent",
@@ -754,7 +754,7 @@ const STAGE_TEXT: Record<Exclude<Lang, "ja">, Record<StageId, StageText>> = {
       ifInCore:
         "If passing file bytes through the model's context became the standard, every handoff of large data would consume context and cost. A data path that bypasses the model is being validated not in the core but as a draft-stage prototype.",
       connection:
-        "This stage hands over both input files for tools and large artifacts produced during execution, without going through the model. It is drawn after execution in this map, but in practice it spans both sides of execution. A prototype is being developed by the official File Uploads WG, but no extension listed in the official extensions overview exists yet, making this the only stage in the lifecycle that remains a gap.",
+        "This stage hands over both input files for tools and large artifacts produced during execution, without going through the model. A prototype is being developed by the official File Uploads WG, but no extension listed in the official extensions overview exists yet, making this the only stage in the lifecycle that remains a gap.",
       gapNote: "A gap with no official extension yet",
       useCases: [
         {
@@ -773,7 +773,7 @@ const STAGE_TEXT: Record<Exclude<Lang, "ja">, Record<StageId, StageText>> = {
             },
             {
               actor: "Client",
-              text: "Retrieves the report without passing it through the model (it can also be saved to cloud storage)",
+              text: "Retrieves the report without passing it through the model",
             },
           ],
         },
@@ -1006,7 +1006,7 @@ const STAGE_TEXT: Record<Exclude<Lang, "ja">, Record<StageId, StageText>> = {
             },
             {
               actor: "Cliente",
-              text: "Recibe los eventos suscritos por poll, push o webhook (si admite cursores, puede reanudar desde donde lo dejó)",
+              text: "Recibe los eventos suscritos por poll, push o webhook",
             },
             {
               actor: "Agente",
@@ -1021,7 +1021,7 @@ const STAGE_TEXT: Record<Exclude<Lang, "ja">, Record<StageId, StageText>> = {
       ifInCore:
         "Si se estandarizara el paso de los bytes de los archivos por el contexto del modelo, cada intercambio de datos grandes consumiría contexto y coste. Una vía de datos que no pasa por el modelo se está validando no en el núcleo, sino como un prototipo en fase draft.",
       connection:
-        "Es la etapa que entrega tanto los archivos de entrada para las herramientas como los artefactos grandes generados en la ejecución, sin pasar por el modelo. En este mapa se dibuja detrás de la ejecución, pero en la práctica abarca ambos lados de la ejecución. El prototipo lo desarrolla el File Uploads WG oficial, pero todavía no existe ninguna extensión incluida en la lista oficial de extensiones, y es la única etapa del ciclo de vida que queda como un vacío.",
+        "Es la etapa que entrega tanto los archivos de entrada para las herramientas como los artefactos grandes generados en la ejecución, sin pasar por el modelo. El prototipo lo desarrolla el File Uploads WG oficial, pero todavía no existe ninguna extensión incluida en la lista oficial de extensiones, y es la única etapa del ciclo de vida que queda como un vacío.",
       gapNote: "Un vacío sin extensión oficial todavía",
       useCases: [
         {
@@ -1040,7 +1040,7 @@ const STAGE_TEXT: Record<Exclude<Lang, "ja">, Record<StageId, StageText>> = {
             },
             {
               actor: "Cliente",
-              text: "Obtiene el informe sin pasarlo por el modelo (también puede guardarse en el almacenamiento en la nube)",
+              text: "Obtiene el informe sin pasarlo por el modelo",
             },
           ],
         },
