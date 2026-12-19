@@ -1,21 +1,21 @@
 [settings]
-# Fail `mise install` when a tool is not pinned in .mise.lock
+# Fail `mise install` when a tool is not pinned in mise.lock
 locked = true
 lockfile = true
 
 [tools]
-# Prefer the aqua backend: prebuilt binaries verified against checksums in .mise.lock
-"aqua:dprint/dprint" = "0.50.2"
-"aqua:rhysd/actionlint" = "1.7.10"
-"aqua:suzuki-shunsuke/ghalint" = "1.5.5"
+# Prefer the aqua backend: prebuilt binaries verified against checksums in mise.lock
+"aqua:dprint/dprint" = "0.67.1"
+"aqua:rhysd/actionlint" = "1.7.12"
+"aqua:suzuki-shunsuke/ghalint" = "1.6.0"
 "aqua:suzuki-shunsuke/pinact" = "5.0.2"
-"aqua:zizmorcore/zizmor" = "1.23.1"
+"aqua:zizmorcore/zizmor" = "1.33.1"
 "aqua:j178/prek" = "0.6.1"
 "aqua:pnpm/pnpm" = "10.34.10"
 
 # Not available via aqua
-node = "24.24.0"
-"npm:@playwright/cli" = "0.1.26"
+node = "26.15.1"
+"npm:@playwright/cli" = "0.1.27"
 
 [hooks]
 postinstall = ["prek install -f"]

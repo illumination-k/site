@@ -104,7 +104,7 @@ The granular dump/og scripts (`cli:dump:techblog`, `cli:og:techblog`, …) exist
 ## Key Conventions
 
 - **TypeScript throughout.** Zod schemas in `packages/common/` are the source of truth for post/data shapes — update them there, not ad-hoc elsewhere.
-- **Tool versions** (`.mise.toml` + `mise.lock`): exact versions, installed via the aqua backend wherever possible (dprint, actionlint, ghalint, pinact, zizmor, prek, pnpm); Node 24 (core) and playwright CLI (npm) otherwise. `locked = true`, so after changing a version run `mise lock --platform linux-x64,linux-arm64,macos-arm64,macos-x64` to refresh checksums for Linux and macOS. `packageManager` is pinned to `pnpm@10.33.0` in the root `package.json`.
+- **Tool versions** (`.mise.toml` + `mise.lock`): exact versions, installed via the aqua backend wherever possible (dprint, actionlint, ghalint, pinact, zizmor, prek, pnpm); Node 26 (core) and playwright CLI (npm) otherwise. `locked = true`, so after changing a version run `mise lock --platform linux-x64,linux-arm64,macos-arm64,macos-x64` to refresh checksums for Linux and macOS. `packageManager` is pinned to `pnpm@10.34.10` in the root `package.json`.
 - **pnpm workspace hardening**: `pnpm-workspace.yaml` enables `blockExoticSubdeps`, `minimumReleaseAge: 1440` (1 day), `trustPolicy: no-downgrade`, and an explicit `onlyBuiltDependencies` allowlist (biome, swc, esbuild, sharp, unrs-resolver, workerd). Be aware when adding dependencies.
 - **Multi-language content** via the `lang` front-matter field; posts live at `posts/techblog/{lang}/{category}/…` and are routed under `/[locale]/…`.
 - **Images** are downloaded (if remote) and converted to AVIF by the CLI during `dump`, landing in `web/public/{category}/`.
