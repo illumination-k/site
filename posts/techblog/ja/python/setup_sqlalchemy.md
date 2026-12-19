@@ -264,7 +264,7 @@ def test_session(
 ## 2. Model作成
 
 Userが複数Postを持っている普通のブログを想定します。
-dialect, relationには型推論が効かないので明記する必要があります。あと`UUID(as_uuid=True)`を設定しないと上手く動かないので現状は機械的につけています。
+dialect, relationには型推論が機能しないので明記する必要があります。あと`UUID(as_uuid=True)`を設定しないと上手く動かないので現状は機械的につけています。
 
 ```python title=models/blog.py
 import uuid

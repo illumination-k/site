@@ -107,7 +107,7 @@ Functions固有の重要な設定が `host.json` でのサンプリング制御�
 AzureFunctionsJobHost__logging__applicationInsights__samplingSettings__isEnabled=false
 ```
 
-.NET Isolatedモデルでは、ログの送信パイプラインが2系統ある点にも注意が必要。`Language Worker → Functions Host → App Insights`（host.jsonで制御）と `Language Worker → App Insights`（Program.csで制御）の2つがあり、後者を使う場合はhost.jsonのサンプリング設定が効かない。
+.NET Isolatedモデルでは、ログの送信パイプラインが2系統ある点にも注意が必要。`Language Worker → Functions Host → App Insights`（host.jsonで制御）と `Language Worker → App Insights`（Program.csで制御）の2つがあり、後者を使う場合はhost.jsonのサンプリング設定が反映されない。
 
 ### API Management: APIレベルのテレメトリ
 
