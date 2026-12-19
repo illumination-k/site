@@ -4,7 +4,7 @@ title: "Dependency Injection in React with useContext + TypeScript"
 description: "How to achieve type-safe dependency injection in React using useContext"
 lang: en
 tags:
-    - javascript
+  - javascript
 category: "techblog"
 created_at: "2022-05-20T18:42:50+00:00"
 updated_at: "2022-05-20T18:42:50+00:00"

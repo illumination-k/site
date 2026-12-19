@@ -49,14 +49,14 @@ import react from "@astrojs/react";
 import { defineConfig } from "astro/config";
 
 export default defineConfig({
-  site: "https://illumination-k.dev",
-  // Keep the same output layout the Next.js static export produced
-  outDir: "./out",
-  trailingSlash: "never",
-  build: {
-    format: "file",
-  },
-  integrations: [react()],
+	site: "https://illumination-k.dev",
+	// Keep the same output layout the Next.js static export produced
+	outDir: "./out",
+	trailingSlash: "never",
+	build: {
+		format: "file",
+	},
+	integrations: [react()],
 });
 ```
 
@@ -146,134 +146,134 @@ import Loading from "@/components/Loading";
 import { type Locale, isLocale } from "@/lib/i18n";
 
 const searchParamsSchema = z.object({
-  q: z.string().nullable(),
-  category: z
-    .string()
-    .nullable()
-    .transform((category) => category?.toLowerCase()),
+	q: z.string().nullable(),
+	category: z
+		.string()
+		.nullable()
+		.transform((category) => category?.toLowerCase()),
 });
 
 const pagefindResultSchema = z.object({
-  url: z.string().transform((url) => url.replace(".html", "").toLowerCase()),
-  excerpt: z.string(),
-  meta: z.object({
-    title: z.string().optional(),
-    image: z.string().optional(),
-  }),
+	url: z.string().transform((url) => url.replace(".html", "").toLowerCase()),
+	excerpt: z.string(),
+	meta: z.object({
+		title: z.string().optional(),
+		image: z.string().optional(),
+	}),
 });
 
 type PagefindResult = z.infer<typeof pagefindResultSchema>;
 
 declare global {
-  interface Window {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    pagefind: any;
-  }
+	interface Window {
+		// eslint-disable-next-line @typescript-eslint/no-explicit-any
+		pagefind: any;
+	}
 }
 
 export default function Search({ locale }: { locale: string }) {
-  const [loading, setLoading] = useState(false);
-  const [rawSearchParams] = useState(
-    () => new URLSearchParams(window.location.search),
-  );
-  const [results, setResults] = useState<PagefindResult[]>([]);
+	const [loading, setLoading] = useState(false);
+	const [rawSearchParams] = useState(
+		() => new URLSearchParams(window.location.search),
+	);
+	const [results, setResults] = useState<PagefindResult[]>([]);
 
-  const validLocale: Locale = isLocale(locale) ? locale : "ja";
+	const validLocale: Locale = isLocale(locale) ? locale : "ja";
 
-  const { q, category } = searchParamsSchema.parse({
-    q: rawSearchParams.get("q"),
-    category: rawSearchParams.get("category"),
-  });
+	const { q, category } = searchParamsSchema.parse({
+		q: rawSearchParams.get("q"),
+		category: rawSearchParams.get("category"),
+	});
 
-  const [query, setQuery] = useState(q ?? "");
+	const [query, setQuery] = useState(q ?? "");
 
-  const handleSearch = useCallback(
-    async ({ q, category }: { q: string; category?: string }) => {
-      if (!window.pagefind) {
-        return;
-      }
+	const handleSearch = useCallback(
+		async ({ q, category }: { q: string; category?: string }) => {
+			if (!window.pagefind) {
+				return;
+			}
 
-      const search = await window.pagefind.search(q);
-      const data = await Promise.all(
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        search.results.map((r: any) => r.data()),
-      );
+			const search = await window.pagefind.search(q);
+			const data = await Promise.all(
+				// eslint-disable-next-line @typescript-eslint/no-explicit-any
+				search.results.map((r: any) => r.data()),
+			);
 
-      setResults(
-        z
-          .array(pagefindResultSchema)
-          .parse(data)
-          .filter((r) => {
-            if (!r.url.startsWith(`/${validLocale}/`)) {
-              return false;
-            }
-            if (category) {
-              return r.url.includes(category);
-            }
-            return true;
-          }),
-      );
-    },
-    [validLocale],
-  );
+			setResults(
+				z
+					.array(pagefindResultSchema)
+					.parse(data)
+					.filter((r) => {
+						if (!r.url.startsWith(`/${validLocale}/`)) {
+							return false;
+						}
+						if (category) {
+							return r.url.includes(category);
+						}
+						return true;
+					}),
+			);
+		},
+		[validLocale],
+	);
 
-  useEffect(() => {
-    async function loadPagefind() {
-      if (typeof window.pagefind === "undefined") {
-        try {
-          const pagefindUrl = "/pagefind/pagefind.js";
-          window.pagefind = await import(/* @vite-ignore */ pagefindUrl);
-        } catch (e) {
-          console.error(e);
-          window.pagefind = { search: () => ({ results: [] }) };
-        }
-      }
-    }
+	useEffect(() => {
+		async function loadPagefind() {
+			if (typeof window.pagefind === "undefined") {
+				try {
+					const pagefindUrl = "/pagefind/pagefind.js";
+					window.pagefind = await import(/* @vite-ignore */ pagefindUrl);
+				} catch (e) {
+					console.error(e);
+					window.pagefind = { search: () => ({ results: [] }) };
+				}
+			}
+		}
 
-    setLoading(true);
-    loadPagefind()
-      .then(async () => {
-        if (q) {
-          await handleSearch({ q, category });
-        }
-      })
-      .catch((e) => {
-        console.error(e);
-      })
-      .finally(() => setLoading(false));
-  }, [handleSearch, q, category]);
+		setLoading(true);
+		loadPagefind()
+			.then(async () => {
+				if (q) {
+					await handleSearch({ q, category });
+				}
+			})
+			.catch((e) => {
+				console.error(e);
+			})
+			.finally(() => setLoading(false));
+	}, [handleSearch, q, category]);
 
-  return (
-    <div>
-      <form
-        onSubmit={(e) => {
-          e.preventDefault();
-          setLoading(true);
-          handleSearch({ q: query, category })
-            .catch((e) => console.error(e))
-            .finally(() => setLoading(false));
-        }}
-      >
-        <input
-          type="text"
-          value={query}
-          placeholder="Search articles..."
-          onChange={(e) => setQuery(e.target.value)}
-        />
-        <button type="submit">Search</button>
-      </form>
+	return (
+		<div>
+			<form
+				onSubmit={(e) => {
+					e.preventDefault();
+					setLoading(true);
+					handleSearch({ q: query, category })
+						.catch((e) => console.error(e))
+						.finally(() => setLoading(false));
+				}}
+			>
+				<input
+					type="text"
+					value={query}
+					placeholder="Search articles..."
+					onChange={(e) => setQuery(e.target.value)}
+				/>
+				<button type="submit">Search</button>
+			</form>
 
-      {loading && <Loading />}
-      {results.map((result) => (
-        <div key={result.url}>
-          <h2>
-            <a href={result.url}>{result.meta.title ?? "Untitled"}</a>
-          </h2>
-          <div dangerouslySetInnerHTML={{ __html: result.excerpt }} />
-        </div>
-      ))}
-    </div>
-  );
+			{loading && <Loading />}
+			{results.map((result) => (
+				<div key={result.url}>
+					<h2>
+						<a href={result.url}>{result.meta.title ?? "Untitled"}</a>
+					</h2>
+					<div dangerouslySetInnerHTML={{ __html: result.excerpt }} />
+				</div>
+			))}
+		</div>
+	);
 }
 ```
 
@@ -303,22 +303,18 @@ Pagefind lets you control which parts of your HTML are indexed via `data-pagefin
 In this site's article component (`web/src/features/articles/components/Post/index.tsx`), `data-pagefind-body` is placed on the `<article>` wrapper that encloses the whole article page:
 
 ```tsx title=web/src/features/articles/components/Post/index.tsx
-export default function Post({
-  meta,
-  compiledMarkdown,
-  dict,
-}: PostProps) {
-  return (
-    <article data-pagefind-body>
-      <h1>{meta.title}</h1>
-      {/* The main region of the article page, including sidebars and related posts */}
-      <article id="post-content">
-        <PostHeader meta={meta} dict={dict} />
-        <MdView compiledMarkdown={compiledMarkdown} />
-        <PostFooter meta={meta} dict={dict} />
-      </article>
-    </article>
-  );
+export default function Post({ meta, compiledMarkdown, dict }: PostProps) {
+	return (
+		<article data-pagefind-body>
+			<h1>{meta.title}</h1>
+			{/* The main region of the article page, including sidebars and related posts */}
+			<article id="post-content">
+				<PostHeader meta={meta} dict={dict} />
+				<MdView compiledMarkdown={compiledMarkdown} />
+				<PostFooter meta={meta} dict={dict} />
+			</article>
+		</article>
+	);
 }
 ```
 

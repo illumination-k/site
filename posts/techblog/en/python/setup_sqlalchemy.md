@@ -302,7 +302,9 @@ class Post(Base):
     user_id: uuid.UUID = Column(
         UUID(as_uuid=True), ForeignKey("user.id")
     )  # Type annotation is required for dialects
-    user: "User" = relationship("User", back_populates="posts")  # Type annotation is required for relations
+    user: "User" = relationship(
+        "User", back_populates="posts"
+    )  # Type annotation is required for relations
 ```
 
 ## 3. Test
@@ -406,8 +408,8 @@ from models.base import Base, get_postgres_url
 config = context.config
 config.set_main_option("sqlalchemy.url", get_postgres_url())  # +
 
-target_metadata = None # -
-target_metadata = Base.metadata # +
+target_metadata = None  # -
+target_metadata = Base.metadata  # +
 ```
 
 Run the migration with alembic.

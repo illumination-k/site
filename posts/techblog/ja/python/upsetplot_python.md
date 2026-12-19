@@ -78,8 +78,8 @@ Name: value, dtype: int64
 
 ```python
 from matplotlib_venn import venn3
-venn3(subsets=(24, 1279, 429, 28, 90, 5882, 1957),
-                set_labels=("cat0", "cat1", "cat2"))
+
+venn3(subsets=(24, 1279, 429, 28, 90, 5882, 1957), set_labels=("cat0", "cat1", "cat2"))
 plt.show()
 ```
 
@@ -146,7 +146,7 @@ top_features = correls.index[-5:]
 # とってきた特徴量に対してmedianより高いものをTrue or Falseで取得
 boston_above_avg = boston_df > boston_df.median(axis=0)
 boston_above_avg = boston_above_avg[top_features]
-boston_above_avg = boston_above_avg.rename(columns=lambda x: x + '>')
+boston_above_avg = boston_above_avg.rename(columns=lambda x: x + ">")
 
 # True or Falseでとってきたものをmulti indexとして設定
 boston_df = pd.concat((boston_df, boston_above_avg), axis=1)
@@ -154,9 +154,9 @@ boston_df = boston_df.set_index(list(boston_above_avg.columns))
 boston_df = boston_df.assign(median_value=boston.target)
 
 # 描画 add_catplot methodを使うことでupsetplotを拡張できる
-upset = UpSet(boston_df, subset_size='count', intersection_plot_elements=3)
-upset.add_catplot(value='median_value', kind='strip', color='blue')
-upset.add_catplot(value='AGE', kind='strip', color='black')
+upset = UpSet(boston_df, subset_size="count", intersection_plot_elements=3)
+upset.add_catplot(value="median_value", kind="strip", color="blue")
+upset.add_catplot(value="AGE", kind="strip", color="black")
 upset.plot()
 plt.show()
 ```
@@ -174,20 +174,24 @@ import pandas as pd
 import upsetplot
 
 # listをpandas Seriesに変換し、初期値をTrueにする
-category_1_df = pd.Series(index=category_1, data=[True]*len(category_1))
-category_2_df = pd.Series(index=category_2, data=[True]*len(category_2))
-category_3_df = pd.Series(index=category_3, data=[True]*len(category_3))
+category_1_df = pd.Series(index=category_1, data=[True] * len(category_1))
+category_2_df = pd.Series(index=category_2, data=[True] * len(category_2))
+category_3_df = pd.Series(index=category_3, data=[True] * len(category_3))
 
 # それぞれのpandas Seriesを結合する。その際にTrueでない部分はNaNになるので、Falseで埋めておく。
-upset_data = pd.concat((category_1_df, category_2_df, category_3_df), axis=1).fillna(False)
+upset_data = pd.concat((category_1_df, category_2_df, category_3_df), axis=1).fillna(
+    False
+)
 
 # 行名が0, 1, 2(int)になっているので、任意の名前に変更する
-mapper = {0:"col_name1", 1:"col_name2", 2:"col_name3"}
+mapper = {0: "col_name1", 1: "col_name2", 2: "col_name3"}
 upset_data = upset_data.rename(columns=mapper)
 
 # upsetplot.plotメソッドを使うにはmulti indexがTrue or Falseで設定されている必要があるので、set_indexメソッドを使ってmulti indexを設定
 upset_data = upset_data.set_index(list(upset_data.columns))
-upsetplot.plot(upset_data, subset_size="count", show_counts="%d", sort_categories_by=None)
+upsetplot.plot(
+    upset_data, subset_size="count", show_counts="%d", sort_categories_by=None
+)
 ```
 
 ![md={6}:upsetplot_category_examples](../../../public/upsetplot/upsetplot_category_examples.png)

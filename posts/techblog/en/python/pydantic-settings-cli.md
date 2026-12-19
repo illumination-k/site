@@ -59,6 +59,7 @@ class Animal(str, Enum):
 
 class Cli(BaseSettings):
     """A sample CLI built with Pydantic Settings"""
+
     # A docstring like the one above will be displayed in the help message.
 
     # Required to indicate this is a CLI app

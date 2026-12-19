@@ -59,6 +59,7 @@ class Animal(str, Enum):
 
 class Cli(BaseSettings):
     """Pydantic Settingsで作るCLIのサンプル"""
+
     # ↑のようなDocstringを書くと、helpメッセージに表示される。
 
     # cli appであることを示すために必要

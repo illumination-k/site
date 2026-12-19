@@ -71,6 +71,7 @@ Python側も下記のimportを行っている前提です。
 
 ```python
 import pandas as pd
+
 print(pd.__version__)
 # 1.3.4
 ```
@@ -208,12 +209,9 @@ let t: Series = [1, 2, 3].iter().collect();
 ## DataFrameの作成
 
 ```python
-df = pd.DataFrame({
-    "A": ["a", "b", "a"],
-    "B": [1, 3, 5],
-    "C": [10, 11, 12],
-    "D": [2, 4, 6]
-})
+df = pd.DataFrame(
+    {"A": ["a", "b", "a"], "B": [1, 3, 5], "C": [10, 11, 12], "D": [2, 4, 6]}
+)
 ```
 
 マクロが便利です。
@@ -281,7 +279,7 @@ df.select(("B", "A"))?;
 ```python
 df["E"] = df["B"] * 2
 df["F"] = df["B"].map(lambda x: x * 2)
-df = df.assign(G = lambda df: df.B * 2)
+df = df.assign(G=lambda df: df.B * 2)
 ```
 
 polarsのcolumの追加は`with_column`関数や`replace_or_add`関数で行える。\
@@ -357,21 +355,17 @@ Groupby用にデータフレームを準備する。
 
 ```python
 dates = [
-"2020-08-21",
-"2020-08-21",
-"2020-08-22",
-"2020-08-23",
-"2020-08-22",
+    "2020-08-21",
+    "2020-08-21",
+    "2020-08-22",
+    "2020-08-23",
+    "2020-08-22",
 ]
 
 temp = [20, 10, 7, 9, 1]
 rain = [0.2, 0.1, 0.3, 0.1, 0.01]
 
-d = dict(
-    date=dates,
-    temp=temp,
-    rain=rain
-)
+d = dict(date=dates, temp=temp, rain=rain)
 
 df = pd.DataFrame.from_dict(d)
 ```
@@ -457,6 +451,7 @@ df.groupby("date").unwrap().select("temp").sum();
 
 ```python
 import numpy as np
+
 df.groupby("date").agg({"temp": [np.mean, np.var], "rain": [np.std]})
 ```
 
@@ -530,7 +525,7 @@ df1.hstack(&s_vec)
 ### vstack
 
 ```python
-pd.concat([df1, df2]) # 列名が違うところはNaNで埋められる。
+pd.concat([df1, df2])  # 列名が違うところはNaNで埋められる。
 pd.concat([df1, df1_t])
 ```
 
@@ -544,33 +539,29 @@ df1.vstack(&df1_t)
 pandasはDataframeのjoinメソッドもありますが、mergeのほうがよく使うのでこちらで。
 
 ```python
-df1 = pd.DataFrame({
-    "Fruit": ["Apple", "Banana", "Pear"],
-    "Origin": ["America", "Hawai", "Italy"],
-    "Phosphorus (mg/100g)": [11, 22, 12]
-})
-
-df2 = pd.DataFrame({
-    "Name": ["Apple", "Banana", "Pear"],
-    "Origin": ["France", "Hawai", "Italy"],
-    "Potassium (mg/100g)": [107, 358, 115]})
-
-pd.merge(
-    df1, df2,
-    left_on="Fruit", right_on="Name",
-how="inner")
-
-pd.merge(
-    df1, df2,
-    left_on=["Fruit", "Origin"], right_on=["Name", "Origin"],
-    how="outer"
+df1 = pd.DataFrame(
+    {
+        "Fruit": ["Apple", "Banana", "Pear"],
+        "Origin": ["America", "Hawai", "Italy"],
+        "Phosphorus (mg/100g)": [11, 22, 12],
+    }
 )
 
-pd.merge(
-    df1, df2,
-    left_on="Origin", right_on="Origin",
-    how="left"
+df2 = pd.DataFrame(
+    {
+        "Name": ["Apple", "Banana", "Pear"],
+        "Origin": ["France", "Hawai", "Italy"],
+        "Potassium (mg/100g)": [107, 358, 115],
+    }
 )
+
+pd.merge(df1, df2, left_on="Fruit", right_on="Name", how="inner")
+
+pd.merge(
+    df1, df2, left_on=["Fruit", "Origin"], right_on=["Name", "Origin"], how="outer"
+)
+
+pd.merge(df1, df2, left_on="Origin", right_on="Origin", how="left")
 ```
 
 polarsでは、Dataframeの`join`メソッドが使えます。`inner_join`, `left_join`, `outer_join`は`join`のラッパーです。

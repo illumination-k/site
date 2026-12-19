@@ -51,14 +51,15 @@ This tips dataset is perfect for seaborn demos, as you would expect from an offi
 
 ```python
 import matplotlib.pyplot as plt
+
 fig = plt.figure(figsize=(20, 5))
 
 # Beeswarm plot for a single category
 ax1 = fig.add_subplot(121)
-ax1 = sns.swarmplot(x=tips["total_bill"]) #
+ax1 = sns.swarmplot(x=tips["total_bill"])  #
 # Beeswarm plot for multiple categories
 ax2 = fig.add_subplot(122)
-ax2 = sns.swarmplot(x="day", y="total_bill", data=tips) #
+ax2 = sns.swarmplot(x="day", y="total_bill", data=tips)  #
 plt.show()
 ```
 
@@ -75,13 +76,11 @@ fig = plt.figure(figsize=(20, 5))
 ax1 = fig.add_subplot(121)
 
 # Color-coded by hue (dodge is False by default)
-ax1 = sns.swarmplot(x="day", y="total_bill", hue="smoker",
-                    data=tips) #
+ax1 = sns.swarmplot(x="day", y="total_bill", hue="smoker", data=tips)  #
 
 ax2 = fig.add_subplot(122)
 # Display separated by hue
-ax2 = sns.swarmplot(x="day", y="total_bill", hue="smoker",
-                    data=tips, dodge=True) #
+ax2 = sns.swarmplot(x="day", y="total_bill", hue="smoker", data=tips, dodge=True)  #
 plt.show()
 ```
 
@@ -100,13 +99,11 @@ fig = plt.figure(figsize=(20, 5))
 # beeswarm plot with violin plot
 ax1 = fig.add_subplot(121)
 ax1 = sns.violinplot(x="day", y="total_bill", data=tips, inner=None)
-ax1 = sns.swarmplot(x="day", y="total_bill", data=tips,
-                    color="white", edgecolor="gray")
+ax1 = sns.swarmplot(x="day", y="total_bill", data=tips, color="white", edgecolor="gray")
 
 # strip plot with violin plot
 ax2 = fig.add_subplot(122)
-ax2 = sns.violinplot(x="day", y="total_bill", data=tips,
-                     inner=None, color=".8")
+ax2 = sns.violinplot(x="day", y="total_bill", data=tips, inner=None, color=".8")
 ax2 = sns.stripplot(x="day", y="total_bill", data=tips, jitter=True)
 plt.show()
 ```

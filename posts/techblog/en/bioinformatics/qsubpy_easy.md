@@ -39,8 +39,8 @@ def main():
     parser.add_argument("--remove", action="store_true")
     args = parser.parse_args()
 
-    mem_param = f'#$ -l s_vmem={args.mem} -l mem_req={args.mem}'
-    slot_param = f'#$ -pe def_slot {args.slot}'
+    mem_param = f"#$ -l s_vmem={args.mem} -l mem_req={args.mem}"
+    slot_param = f"#$ -pe def_slot {args.slot}"
     time = datetime.now().strftime("%Y%m%d")
 
     script = [
@@ -56,7 +56,9 @@ def main():
         args.command,
     ]
     if args.name is None:
-        file_name = "tmp_" + time + "_" + "{:010d}".format(random.randint(0, 10**10)) + ".sh"
+        file_name = (
+            "tmp_" + time + "_" + "{:010d}".format(random.randint(0, 10**10)) + ".sh"
+        )
     else:
         file_name = args.name
 
@@ -65,7 +67,6 @@ def main():
 
     commands = ["qsub", file_name]
     subprocess.run(commands)
-
 
     if args.remove:
         os.remove(file_name)
