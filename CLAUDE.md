@@ -72,7 +72,7 @@ The granular dump/og scripts (`cli:dump:techblog`, `cli:og:techblog`, …) exist
 ## Content Pipeline
 
 1. Posts are Markdown (+ MDX) with YAML front-matter validated by `postMetaSchema` — required fields: `uuid`, `title`, `description`, `category`, `tags`, `lang` (`ja`|`en`|`es`), `created_at`, `updated_at`.
-2. `pnpm dump` runs `pnpm cli dump` for techblog. It parses front-matter, compiles MDX using `REMARK_PLUGINS` + `REHYPE_PLUGINS` from `md-plugins`, extracts headings, downloads and optimizes images to AVIF via Sharp, and writes `web/dump/techblog.json` validated by `dumpSchema`. `pnpm dump` also runs `pnpm cli orcid` to fetch the author's ORCID profile into `web/dump/profile.json`.
+2. `pnpm dump` runs `pnpm cli dump` for techblog. It parses front-matter, compiles MDX using `REMARK_PLUGINS` + `REHYPE_PLUGINS` from `md-plugins`, extracts headings, downloads and optimizes images to AVIF via Sharp, and writes `web/dump/techblog.json` validated by `dumpSchema`. The author's ORCID profile is a committed snapshot at `web/data/profile.json` (not fetched at build time). Refresh it with `pnpm cli:orcid`; the `update-profile` workflow does this weekly and opens an auto-merged PR when anything other than `fetchedAt` changes.
 3. `pnpm cli:og` (Satori + Sharp) generates per-post OG images under `web/public/og/techblog`. It downloads fonts first via `cli/download-fonts.sh`.
 4. `pnpm cli:rss` builds RSS, Atom, and JSON feeds from the techblog dump into `web/public/rss`.
 5. Astro consumes `web/dump/*.json` at build time (`getStaticPaths`) for static page generation into `web/out`.
