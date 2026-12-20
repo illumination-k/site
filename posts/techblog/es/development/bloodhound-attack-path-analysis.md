@@ -316,6 +316,8 @@ No obstante, Alloy comprueba el modelo, no el código en sí. Extraer las arista
 
 Frente a la exploración de tipo BloodHound, que saca a la luz en tiempo de operación «si existe una ruta en el entorno real», este uso verifica en tiempo de diseño «si el diseño es tal que no se puede formar ninguna ruta». Como los permisos de las herramientas de un agente y la división de las sesiones suelen decidirse antes de la implementación, el análisis de rutas de ataque se adapta bien a un ir y venir entre el tiempo de diseño y el tiempo de operación.
 
+También han aparecido implementaciones que trasladan esta idea a la infraestructura de agentes. AgentHound es un marco de seguridad ofensiva de código abierto que se presenta como «BloodHound for the agentic stack». Sus recopiladores reúnen configuraciones y credenciales de los agentes, así como servidores MCP alcanzables y pasarelas de modelos, entre otros; por su parte, el servidor de análisis permite consultar las cadenas de credenciales y las rutas que conducen a la exfiltración de datos en forma de grafo de ataque. El objetivo se ha desplazado de AD a la infraestructura de agentes, pero la estructura de recopilación, semántica y consulta se mantiene intacta.
+
 ## Opinión: juzgar también los permisos de los agentes por su alcanzabilidad
 
 Este capítulo es la opinión personal del autor, a partir de los hechos expuestos hasta aquí.
@@ -349,6 +351,7 @@ La perspectiva de preguntar «¿a cuántos saltos están los activos importantes
 - [The lethal trifecta for AI agents (Simon Willison)](https://simonwillison.net/2025/Jun/16/the-lethal-trifecta/)
 - [Agents Rule of Two (Meta AI)](https://ai.meta.com/blog/agents-rule-of-two/)
 - [M365 Copilot: New Zero-Click AI Flaw Allows Corporate Data Theft (Infosecurity Magazine)](https://www.infosecurity-magazine.com/news/microsoft-365-copilot-zeroclick-ai/)
+- [AgentHound (GitHub)](https://github.com/adithyan-ak/agenthound)
 - [SpecterOps/AzureHound (GitHub)](https://github.com/SpecterOps/AzureHound)
 - [Sitio oficial de SpecterOps](https://specterops.io/)
 - [SpecterOps/BloodHound (GitHub)](https://github.com/SpecterOps/BloodHound)
