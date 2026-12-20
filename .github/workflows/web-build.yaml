@@ -44,7 +44,7 @@ jobs:
       - name: cache pnpm store
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0 # zizmor: ignore[cache-poisoning] keys scoped by github.ref_name
         with:
-          path: ~/.local/share/pnpm/store/v10
+          path: ~/.local/share/pnpm/store/v11
           key: pnpm-${{ runner.os }}-${{ github.ref_name }}-${{ hashFiles('**/pnpm-lock.yaml') }}
           restore-keys: |
             pnpm-${{ runner.os }}-${{ github.ref_name }}-

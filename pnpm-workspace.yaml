@@ -21,31 +21,26 @@ overrides:
   # CVE-2026-75899 / 75931 / 75975 / 76172 (fast-uri)
   "fast-uri@>=3.0.0 <3.1.6": "^3.1.6"
 
-auditConfig:
-  ignoreCves:
-    - CVE-2026-4800
-    - CVE-2024-21538
-    - CVE-2026-26996
-    - CVE-2026-27903
-    - CVE-2026-27904
-    - CVE-2026-33671
-    - CVE-2026-4926
-
 # transitive dependencyがgitやtarball URLから解決されることを防止
+# (pnpm 11以降は既定でtrueだが、意図を明示するため残す)
 blockExoticSubdeps: true
 
 # Supply chain security settings
 # 公開から24時間未満のバージョンを除外
+# (pnpm 11以降は既定で1440だが、意図を明示するため残す)
 minimumReleaseAge: 1440
 
-# ビルドスクリプトの実行を許可するパッケージ
-onlyBuiltDependencies:
-  - "@biomejs/biome"
-  - "@swc/core"
-  - esbuild
-  - sharp
-  - unrs-resolver
-  - workerd
+# ビルドスクリプトの実行を許可するパッケージ (pnpm 11以降はallowBuilds)
+# ここにないパッケージのビルドスクリプトは実行されず、strictDepBuilds (既定でtrue) によりinstallが失敗する
+allowBuilds:
+  "@biomejs/biome": true
+  "@swc/core": true
+  esbuild: true
+  sharp: true
+  unrs-resolver: true
+  workerd: true
+  # macOS専用のoptional dependency。pnpm 10でも実行していなかったビルドを明示的に拒否する
+  fsevents: false
 
 # provenanceの信頼レベルが低下したパッケージのインストールを拒否
 trustPolicy: no-downgrade
