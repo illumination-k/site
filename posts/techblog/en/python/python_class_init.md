@@ -27,7 +27,7 @@ Python classes have many aspects and can be quite complex, so let me summarize t
 ```python
 # -*- coding: utf-8 -*-
 class Name:
-    class_name = None # Class variable
+    class_name = None  # Class variable
 
     def __new__(cls, name):
         print("new:", str(id(cls)))
@@ -36,7 +36,7 @@ class Name:
     def __init__(self, name):
         print("==init==")
         print("id:", str(id(self)), "name:", name)
-        self.name = name # Instance variable
+        self.name = name  # Instance variable
 
     @classmethod
     def set_class_name(cls, class_name):
@@ -139,13 +139,17 @@ To create a class, `type` takes three arguments: `name, bases, dict`. These corr
 def __init__(self, name):
     self.name = name
 
-A = type('A', (), dict(__init__=__init__, a='1'))
+
+A = type("A", (), dict(__init__=__init__, a="1"))
+
 
 # Equivalent to the above
 class A:
-    a = '1'
+    a = "1"
+
     def __init__(self, name):
         self.name = name
+
 
 print(A)
 # <class '__main__.A'>
@@ -178,11 +182,14 @@ class AutoAttrMeta(type):
         cls = super().__new__(mcs, name, bases, namespace)
         return cls
 
+
 class MyClass(metaclass=AutoAttrMeta):
     pass
 
+
 class AnotherClass(metaclass=AutoAttrMeta):
     value = 42
+
 
 print(MyClass.created_by)
 # AutoAttrMeta
@@ -218,22 +225,28 @@ class RegistryMeta(type):
     def get_registry(mcs):
         return dict(mcs._registry)
 
+
 class Serializer(metaclass=RegistryMeta):
     """Base class. This itself is not registered."""
+
     def serialize(self, data):
         raise NotImplementedError
+
 
 class JSONSerializer(Serializer):
     def serialize(self, data):
         return f"JSON: {data}"
 
+
 class XMLSerializer(Serializer):
     def serialize(self, data):
         return f"XML: {data}"
 
+
 class CSVSerializer(Serializer):
     def serialize(self, data):
         return f"CSV: {data}"
+
 
 # Subclasses are automatically registered just by defining them
 print(RegistryMeta.get_registry())
@@ -263,15 +276,18 @@ class SingletonMeta(type):
             cls._instances[cls] = instance
         return cls._instances[cls]
 
+
 class Database(metaclass=SingletonMeta):
     def __init__(self, host="localhost"):
         self.host = host
         print(f"Database initialized: {host}")
 
+
 class Logger(metaclass=SingletonMeta):
     def __init__(self, name="default"):
         self.name = name
         print(f"Logger initialized: {name}")
+
 
 db1 = Database("production-server")
 # Database initialized: production-server
@@ -312,8 +328,10 @@ class Serializer:
         super().__init_subclass__(**kwargs)
         Serializer._registry[cls.__name__] = cls
 
+
 class JSONSerializer(Serializer):
     pass
+
 
 print(Serializer._registry)
 # {'JSONSerializer': <class '__main__.JSONSerializer'>}

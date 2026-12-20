@@ -152,7 +152,7 @@ uvのlockfileは全パッケージの**暗号学的ハッシュ**を記録して
 pnpmは**v10.16**（2025年9月）でこの機能を導入し、**v11.0**（2026年4月）で**デフォルト値を1440分（1日）に変更**した。設定は`pnpm-workspace.yaml`で分単位で行う。
 
 ```yaml title=pnpm-workspace.yaml
-minimumReleaseAge: 4320          # 3日 = 4320分（v11以降は未設定でも1440）
+minimumReleaseAge: 4320 # 3日 = 4320分（v11以降は未設定でも1440）
 minimumReleaseAgeExclude:
   - webpack
   - react
@@ -385,7 +385,7 @@ exclude-newer = "3 days"
 ```
 
 ```yaml title="pnpm: pnpm-workspace.yaml"
-minimumReleaseAge: 4320  # 3日
+minimumReleaseAge: 4320 # 3日
 ```
 
 ```toml title="bun: bunfig.toml"

@@ -187,6 +187,7 @@ Pythonの[warcio](https://github.com/webrecorder/warcio)は、WARCの読み書�
 ```python title=read_warc.py
 from warcio.archiveiterator import ArchiveIterator
 
+
 def main(path: str) -> None:
     with open(path, "rb") as f:
         for record in ArchiveIterator(f):
@@ -198,6 +199,7 @@ def main(path: str) -> None:
             content_type = record.http_headers.get_header("Content-Type")
 
             print(f"{status} {content_type} {url}")
+
 
 if __name__ == "__main__":
     main("example.warc.gz")

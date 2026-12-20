@@ -92,8 +92,10 @@ def divide(a: float, b: float) -> float:
 import pytest
 from src.calculator import divide
 
+
 def test_divide_normal():
     assert divide(10, 2) == 5.0
+
 
 def test_divide_by_zero():
     with pytest.raises(ValueError):
@@ -178,9 +180,9 @@ Here is an example of the target code and tests.
 
 ```typescript title=src/calculator.ts
 export function clamp(value: number, min: number, max: number): number {
-  if (value < min) return min;
-  if (value > max) return max;
-  return value;
+	if (value < min) return min;
+	if (value > max) return max;
+	return value;
 }
 ```
 
@@ -189,17 +191,17 @@ import { describe, it, expect } from "vitest";
 import { clamp } from "./calculator";
 
 describe("clamp", () => {
-  it("returns min when value is below range", () => {
-    expect(clamp(-5, 0, 10)).toBe(0);
-  });
+	it("returns min when value is below range", () => {
+		expect(clamp(-5, 0, 10)).toBe(0);
+	});
 
-  it("returns max when value is above range", () => {
-    expect(clamp(15, 0, 10)).toBe(10);
-  });
+	it("returns max when value is above range", () => {
+		expect(clamp(15, 0, 10)).toBe(10);
+	});
 
-  it("returns value when within range", () => {
-    expect(clamp(5, 0, 10)).toBe(5);
-  });
+	it("returns value when within range", () => {
+		expect(clamp(5, 0, 10)).toBe(5);
+	});
 });
 ```
 

@@ -117,8 +117,8 @@ pnpm cli:build && pnpm cli lint --src posts
 
 - 標準Markdown（見出し、リスト、コードブロック、リンク、画像）
 - KaTeX数式（`$inline$` / `$$block$$`）
-- Mermaid図（`` ```mermaid `` コードブロック）
-- コードブロックのタイトル: `` ```lang title=filename ``
+- Mermaid図（` ```mermaid ` コードブロック）
+- コードブロックのタイトル: ` ```lang title=filename `
 - GitHub埋め込み（いずれもリーフディレクティブ `::`）:
   - `::gh[https://github.com/owner/repo/blob/.../file#L1-L10]` — ファイル/パーマリンクの埋め込み
   - `::gh-card[owner/repo]` — リポジトリカード

@@ -99,7 +99,7 @@ sns.set_context("paper")
 
 ```python
 # Add extra left margin since GO Term names go on the y-axis
-plt.rcParams['figure.subplot.left'] = 0.5
+plt.rcParams["figure.subplot.left"] = 0.5
 
 df = pl.read_csv("./example.csv").sort("size")
 
@@ -114,7 +114,7 @@ xgs = 10
 gs = fig.add_gridspec(2, xgs)
 
 # Leave space for the colorbar
-ax = fig.add_subplot(gs[0:2, 0:xgs-2])
+ax = fig.add_subplot(gs[0:2, 0 : xgs - 2])
 
 # Convert scores to RGBA
 cmap = plt.get_cmap("gnuplot")
@@ -128,7 +128,7 @@ ax.set_xlabel("size", fontsize=20)
 ax.tick_params(axis="y", labelsize=15)
 
 # Create colorbar
-cbar = fig.add_subplot(gs[0, xgs-1])
+cbar = fig.add_subplot(gs[0, xgs - 1])
 mpl.colorbar.Colorbar(
     cbar,
     mappable=mpl.cm.ScalarMappable(norm=norm, cmap=cmap),
@@ -148,7 +148,7 @@ plt.show()
 
 ```python
 # Add extra left margin since GO Term names go on the y-axis
-plt.rcParams['figure.subplot.left'] = 0.5
+plt.rcParams["figure.subplot.left"] = 0.5
 
 background_gene = 10000
 
@@ -169,7 +169,7 @@ xgs = 10
 gs = fig.add_gridspec(2, xgs)
 
 # Leave space for the colorbar
-ax = fig.add_subplot(gs[0:2, 0:xgs-1])
+ax = fig.add_subplot(gs[0:2, 0 : xgs - 1])
 
 cmap = plt.get_cmap("gnuplot")
 scores = df.select("score").to_series().to_list()
@@ -188,10 +188,10 @@ legend = ax.legend(
     bbox_to_anchor=(1.15, 0.5),
     title="size",
     title_fontsize=15,
-    markerscale=0.4
+    markerscale=0.4,
 )
 
-cbar = fig.add_subplot(gs[0, xgs-1])
+cbar = fig.add_subplot(gs[0, xgs - 1])
 
 # Add colorbar
 # Use ColorbarBase for full control over placement
@@ -219,7 +219,7 @@ sns.set(style="darkgrid", palette="muted", color_codes=True)
 sns.set_context("paper")
 
 # Add extra bottom margin since GO Term names go on the x-axis
-plt.rcParams['figure.subplot.bottom'] = 0.5
+plt.rcParams["figure.subplot.bottom"] = 0.5
 
 df = pl.read_csv("example.csv")
 
@@ -256,7 +256,7 @@ legend = ax.legend(
     bbox_to_anchor=(1.175, 1),
     title="size",
     title_fontsize=15,
-    markerscale=0.4
+    markerscale=0.4,
 )
 
 # Add colorbar
@@ -367,15 +367,17 @@ import matplotlib.pyplot as plt
 names = df.select("name").to_series().to_list()
 
 # Nature style: sans-serif, 7pt
-plt.rcParams.update({
-    "font.family": "sans-serif",
-    "font.sans-serif": ["Arial", "Helvetica", "DejaVu Sans"],
-    "font.size": 7,
-    "axes.labelsize": 8,
-    "figure.dpi": 300,
-    "savefig.dpi": 300,
-    "pdf.fonttype": 42,
-})
+plt.rcParams.update(
+    {
+        "font.family": "sans-serif",
+        "font.sans-serif": ["Arial", "Helvetica", "DejaVu Sans"],
+        "font.size": 7,
+        "axes.labelsize": 8,
+        "figure.dpi": 300,
+        "savefig.dpi": 300,
+        "pdf.fonttype": 42,
+    }
+)
 
 # single column: 89mm ≈ 3.5in, double column: 183mm ≈ 7.2in
 COL2 = 183 / 25.4
@@ -420,17 +422,32 @@ dist_matrix = 1 - sim_matrix
 np.fill_diagonal(dist_matrix, 0)
 dist_matrix = np.clip(dist_matrix, 0, None)
 
-mds = MDS(n_components=2, dissimilarity="precomputed", random_state=42, normalized_stress="auto")
+mds = MDS(
+    n_components=2,
+    dissimilarity="precomputed",
+    random_state=42,
+    normalized_stress="auto",
+)
 coords = mds.fit_transform(dist_matrix)
 
-df_plot = df.with_columns([
-    pl.Series("x", coords[:, 0]),
-    pl.Series("y", coords[:, 1]),
-])
+df_plot = df.with_columns(
+    [
+        pl.Series("x", coords[:, 0]),
+        pl.Series("y", coords[:, 1]),
+    ]
+)
 
 # Nature colorblind-safe palette (Wong 2011)
-WONG_COLORS = ["#0072B2", "#E69F00", "#009E73", "#CC79A7",
-               "#56B4E9", "#D55E00", "#F0E442", "#000000"]
+WONG_COLORS = [
+    "#0072B2",
+    "#E69F00",
+    "#009E73",
+    "#CC79A7",
+    "#56B4E9",
+    "#D55E00",
+    "#F0E442",
+    "#000000",
+]
 
 COL2 = 183 / 25.4
 fig, ax = plt.subplots(figsize=(COL2, COL2 * 0.65))
@@ -453,10 +470,16 @@ for i, cluster in enumerate(clusters):
 # Automatically adjust label overlap using adjustText
 texts = []
 for row in df_plot.iter_rows(named=True):
-    texts.append(ax.text(
-        row["x"], row["y"], row["name"],
-        fontsize=4.5, ha="center", va="bottom",
-    ))
+    texts.append(
+        ax.text(
+            row["x"],
+            row["y"],
+            row["name"],
+            fontsize=4.5,
+            ha="center",
+            va="bottom",
+        )
+    )
 adjust_text(texts, ax=ax, arrowprops=dict(arrowstyle="-", color="grey", lw=0.3))
 
 ax.legend(title="Cluster", frameon=True, edgecolor="0.8", fancybox=False)
@@ -494,8 +517,16 @@ import squarify
 import matplotlib.pyplot as plt
 import matplotlib.patches as mpatches
 
-WONG_COLORS = ["#0072B2", "#E69F00", "#009E73", "#CC79A7",
-               "#56B4E9", "#D55E00", "#F0E442", "#000000"]
+WONG_COLORS = [
+    "#0072B2",
+    "#E69F00",
+    "#009E73",
+    "#CC79A7",
+    "#56B4E9",
+    "#D55E00",
+    "#F0E442",
+    "#000000",
+]
 
 COL2 = 183 / 25.4
 fig, ax = plt.subplots(figsize=(COL2, COL2 * 0.55))
@@ -507,7 +538,9 @@ labels = df_sorted.select("name").to_series().to_list()
 clusters_list = df_sorted.select("cluster").to_series().to_list()
 
 unique_clusters = sorted(set(clusters_list))
-color_map = {c: WONG_COLORS[i % len(WONG_COLORS)] for i, c in enumerate(unique_clusters)}
+color_map = {
+    c: WONG_COLORS[i % len(WONG_COLORS)] for i, c in enumerate(unique_clusters)
+}
 colors = [color_map[c] for c in clusters_list]
 
 sizes_safe = [max(s, 1) for s in sizes]
@@ -524,8 +557,15 @@ squarify.plot(
 )
 
 handles = [mpatches.Patch(color=color_map[c], label=c) for c in unique_clusters]
-ax.legend(handles=handles, title="Cluster", frameon=True,
-          edgecolor="0.8", fancybox=False, loc="lower right", fontsize=5)
+ax.legend(
+    handles=handles,
+    title="Cluster",
+    frameon=True,
+    edgecolor="0.8",
+    fancybox=False,
+    loc="lower right",
+    fontsize=5,
+)
 ax.axis("off")
 ax.set_title("GO Term Treemap")
 
@@ -549,8 +589,16 @@ import matplotlib.pyplot as plt
 import matplotlib.patches as mpatches
 from adjustText import adjust_text
 
-WONG_COLORS = ["#0072B2", "#E69F00", "#009E73", "#CC79A7",
-               "#56B4E9", "#D55E00", "#F0E442", "#000000"]
+WONG_COLORS = [
+    "#0072B2",
+    "#E69F00",
+    "#009E73",
+    "#CC79A7",
+    "#56B4E9",
+    "#D55E00",
+    "#F0E442",
+    "#000000",
+]
 
 df = pl.read_csv("example.csv")
 go_terms = df["term"].to_list()
@@ -568,8 +616,7 @@ G = nx.Graph()
 n = len(go_terms)
 
 for i in range(n):
-    G.add_node(i, label=names[i], cluster=clusters[i],
-               score=scores[i], size=sizes[i])
+    G.add_node(i, label=names[i], cluster=clusters[i], score=scores[i], size=sizes[i])
 
 for i in range(n):
     for j in range(i + 1, n):
@@ -588,33 +635,51 @@ edges = list(G.edges(data=True))
 if edges:
     weights = [d["weight"] for _, _, d in edges]
     max_w = max(weights)
-    for (u, v, d) in edges:
+    for u, v, d in edges:
         w = d["weight"]
         alpha = 0.15 + 0.6 * (w / max_w)
         lw = 0.3 + 1.0 * (w / max_w)
         ax.plot(
-            [pos[u][0], pos[v][0]], [pos[u][1], pos[v][1]],
-            color="0.6", alpha=alpha, lw=lw, zorder=0,
+            [pos[u][0], pos[v][0]],
+            [pos[u][1], pos[v][1]],
+            color="0.6",
+            alpha=alpha,
+            lw=lw,
+            zorder=0,
         )
 
 # Nodes: color by cluster, size by score
 node_colors = [ccmap[G.nodes[i]["cluster"]] for i in G.nodes]
 node_sizes = [G.nodes[i]["score"] * 25 for i in G.nodes]
-nx.draw_networkx_nodes(G, pos, ax=ax, node_color=node_colors,
-                       node_size=node_sizes, alpha=0.9,
-                       edgecolors="white", linewidths=0.3)
+nx.draw_networkx_nodes(
+    G,
+    pos,
+    ax=ax,
+    node_color=node_colors,
+    node_size=node_sizes,
+    alpha=0.9,
+    edgecolors="white",
+    linewidths=0.3,
+)
 
 # Labels
 texts = []
 for i in G.nodes:
     short = names[i][:30] + "…" if len(names[i]) > 30 else names[i]
-    texts.append(ax.text(pos[i][0], pos[i][1], short, fontsize=4.5,
-                         ha="center", va="center"))
+    texts.append(
+        ax.text(pos[i][0], pos[i][1], short, fontsize=4.5, ha="center", va="center")
+    )
 adjust_text(texts, ax=ax, arrowprops=dict(arrowstyle="-", color="grey", lw=0.3))
 
 handles = [mpatches.Patch(color=ccmap[c], label=c) for c in unique_clusters]
-ax.legend(handles=handles, title="Cluster", frameon=True,
-          edgecolor="0.8", fancybox=False, loc="upper left")
+ax.legend(
+    handles=handles,
+    title="Cluster",
+    frameon=True,
+    edgecolor="0.8",
+    fancybox=False,
+    loc="upper left",
+)
 ax.set_axis_off()
 ax.set_title(f"GO Term Similarity Network (Wang, threshold ≥ {threshold})")
 

@@ -78,8 +78,8 @@ Let's create a Venn diagram using the sample data. We use matplotlib's venn3 to 
 
 ```python
 from matplotlib_venn import venn3
-venn3(subsets=(24, 1279, 429, 28, 90, 5882, 1957),
-                set_labels=("cat0", "cat1", "cat2"))
+
+venn3(subsets=(24, 1279, 429, 28, 90, 5882, 1957), set_labels=("cat0", "cat1", "cat2"))
 plt.show()
 ```
 
@@ -146,7 +146,7 @@ top_features = correls.index[-5:]
 # For the selected features, get True/False for whether they are above the median
 boston_above_avg = boston_df > boston_df.median(axis=0)
 boston_above_avg = boston_above_avg[top_features]
-boston_above_avg = boston_above_avg.rename(columns=lambda x: x + '>')
+boston_above_avg = boston_above_avg.rename(columns=lambda x: x + ">")
 
 # Set the True/False values as a multi-index
 boston_df = pd.concat((boston_df, boston_above_avg), axis=1)
@@ -154,9 +154,9 @@ boston_df = boston_df.set_index(list(boston_above_avg.columns))
 boston_df = boston_df.assign(median_value=boston.target)
 
 # Draw: Use the add_catplot method to extend the UpSet plot
-upset = UpSet(boston_df, subset_size='count', intersection_plot_elements=3)
-upset.add_catplot(value='median_value', kind='strip', color='blue')
-upset.add_catplot(value='AGE', kind='strip', color='black')
+upset = UpSet(boston_df, subset_size="count", intersection_plot_elements=3)
+upset.add_catplot(value="median_value", kind="strip", color="blue")
+upset.add_catplot(value="AGE", kind="strip", color="black")
 upset.plot()
 plt.show()
 ```
@@ -174,20 +174,24 @@ import pandas as pd
 import upsetplot
 
 # Convert lists to pandas Series with True as the initial value
-category_1_df = pd.Series(index=category_1, data=[True]*len(category_1))
-category_2_df = pd.Series(index=category_2, data=[True]*len(category_2))
-category_3_df = pd.Series(index=category_3, data=[True]*len(category_3))
+category_1_df = pd.Series(index=category_1, data=[True] * len(category_1))
+category_2_df = pd.Series(index=category_2, data=[True] * len(category_2))
+category_3_df = pd.Series(index=category_3, data=[True] * len(category_3))
 
 # Merge the pandas Series. Non-True parts become NaN, so fill them with False.
-upset_data = pd.concat((category_1_df, category_2_df, category_3_df), axis=1).fillna(False)
+upset_data = pd.concat((category_1_df, category_2_df, category_3_df), axis=1).fillna(
+    False
+)
 
 # Column names are 0, 1, 2 (int), so rename them as desired
-mapper = {0:"col_name1", 1:"col_name2", 2:"col_name3"}
+mapper = {0: "col_name1", 1: "col_name2", 2: "col_name3"}
 upset_data = upset_data.rename(columns=mapper)
 
 # The upsetplot.plot method requires a multi-index with True/False values, so use set_index to set it
 upset_data = upset_data.set_index(list(upset_data.columns))
-upsetplot.plot(upset_data, subset_size="count", show_counts="%d", sort_categories_by=None)
+upsetplot.plot(
+    upset_data, subset_size="count", show_counts="%d", sort_categories_by=None
+)
 ```
 
 ![md={6}:upsetplot_category_examples](../../../public/upsetplot/upsetplot_category_examples.png)

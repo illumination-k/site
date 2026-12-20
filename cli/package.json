@@ -46,7 +46,7 @@
     "@types/tmp": "^0.2.6",
     "@types/unist": "^3.0.3",
     "@types/yargs": "^17.0.35",
-    "playwright": "^1.62.1",
+    "playwright": "^1.66.1",
     "tsup": "^8.5.1",
     "unified": "^11.0.5"
   }
