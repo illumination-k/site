@@ -20,6 +20,12 @@ overrides:
   "browserslist@<4.28.7": "^4.28.7"
   # CVE-2026-75899 / 75931 / 75975 / 76172 (fast-uri)
   "fast-uri@>=3.0.0 <3.1.6": "^3.1.6"
+  # qs: 複数のDoS系アドバイザリ (stryker > typed-rest-client 経由)
+  "qs@>=6.0.0 <6.16.1": "^6.16.1"
+  # terser (vite 経由)
+  "terser@>=5.0.0 <5.51.3": "^5.51.3"
+  # semver (stryker instrumenter 経由)
+  "semver@>=7.0.0 <7.8.6": "^7.8.6"
 
 auditConfig:
   ignoreCves:
