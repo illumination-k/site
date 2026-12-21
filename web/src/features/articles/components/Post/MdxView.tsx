@@ -7,6 +7,7 @@ import type { RunOptions } from "@mdx-js/mdx";
 import { runSync } from "@mdx-js/mdx";
 import * as runtime from "react/jsx-runtime";
 
+import { A2ADelegationFlowIsland } from "./A2ADelegationFlowIsland";
 import { AgentApprovalDiagramIsland } from "./AgentApprovalDiagramIsland";
 import { AttackPathGraphIsland } from "./AttackPathGraphIsland";
 import { CmpTreeIsland } from "./CmpTreeIsland";
@@ -359,6 +360,7 @@ export default function MdView({ compiledMarkdown, lang = "ja" }: MdViewProps) {
           S7,
           T7,
           Me,
+          A2ADelegationFlow: () => <A2ADelegationFlowIsland lang={lang} />,
           AgentApprovalDiagram: () => (
             <AgentApprovalDiagramIsland lang={lang} />
           ),
