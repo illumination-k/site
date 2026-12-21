@@ -35,7 +35,8 @@ reproducible.
 - **Taken seriously.** Biome, ESLint, Prettier, dprint, textlint, actionlint,
   ghalint, zizmor, Vitest, Playwright, and Stryker mutation testing all run
   in CI. The pnpm workspace is hardened with `blockExoticSubdeps`, a 1-day
-  `minimumReleaseAge`, and an explicit `onlyBuiltDependencies` allowlist.
+  `minimumReleaseAge`, `trustPolicy: no-downgrade`, and an explicit
+  `allowBuilds` allowlist.
 
 ## Under the hood
 
@@ -49,7 +50,7 @@ reproducible.
 | Images    | Sharp (AVIF), Satori for OG cards                        |
 | Search    | Pagefind                                                 |
 | Notebooks | In-house `ipynb2md` converter (`packages/ipynb2md`)      |
-| Monorepo  | pnpm 10 workspaces + Turbo                               |
+| Monorepo  | pnpm 12 workspaces + Turbo                               |
 | Hosting   | Cloudflare Pages                                         |
 
 ## Repository layout
