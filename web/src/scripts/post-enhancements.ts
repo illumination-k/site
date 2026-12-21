@@ -80,6 +80,10 @@ const ISLANDS: Record<
   string,
   () => Promise<import("react").ComponentType<{ lang?: IslandLang }>>
 > = {
+  "a2a-delegation-flow": () =>
+    import("@/features/articles/components/Post/A2ADelegationFlow").then(
+      (m) => m.A2ADelegationFlow,
+    ),
   "agent-approval-diagram": () =>
     import("@/features/articles/components/Post/AgentApprovalDiagram").then(
       (m) => m.AgentApprovalDiagram,

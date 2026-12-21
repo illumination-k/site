@@ -127,6 +127,17 @@ export default defineConfig({
             medium: { value: { base: "#059669", _dark: "#10b981" } },
             state: { value: { base: "#ea580c", _dark: "#ea580c" } },
           },
+          // A2A delegation flow task-state kinds (active / interrupted /
+          // terminal). Chip background + text pairs; always shown together
+          // with the kind label (進行中 / 中断 / 終端), never color alone.
+          a2aFlow: {
+            activeBg: { value: { base: "#e0f2fe", _dark: "#0c4a6e" } },
+            activeText: { value: { base: "#075985", _dark: "#bae6fd" } },
+            interruptedBg: { value: { base: "#fef3c7", _dark: "#422006" } },
+            interruptedText: { value: { base: "#92400e", _dark: "#fbbf24" } },
+            terminalBg: { value: { base: "#d1fae5", _dark: "#064e3b" } },
+            terminalText: { value: { base: "#065f46", _dark: "#6ee7b7" } },
+          },
           aiGenerated: {
             bg: { value: { base: "#ede9fe", _dark: "#1e1b4b" } },
             text: { value: { base: "#5b21b6", _dark: "#a78bfa" } },
