@@ -1,0 +1,552 @@
+{
+  "orcidId": "0000-0002-3066-2940",
+  "fetchedAt": "2026-12-18T08:33:22.177Z",
+  "ownerNames": [
+    "Shogo Kawamura",
+    "Kawamura Shogo"
+  ],
+  "employments": [
+    {
+      "organizationName": "Preferred Networks (Japan)",
+      "startDate": "2023-10"
+    },
+    {
+      "organizationName": "Japan Society for the Promotion of Science",
+      "startDate": "2021-04",
+      "endDate": "2023-09"
+    },
+    {
+      "organizationName": "Kyoto University",
+      "startDate": "2020-04",
+      "endDate": "2023-09"
+    }
+  ],
+  "educations": [
+    {
+      "organizationName": "Kyoto University",
+      "departmentName": "Doctor of Biostudies",
+      "startDate": "2020-04",
+      "endDate": "2023-09"
+    },
+    {
+      "organizationName": "Kyoto University",
+      "departmentName": "Master of Biostudies",
+      "startDate": "2018-04",
+      "endDate": "2020-03"
+    },
+    {
+      "organizationName": "Kyoto University",
+      "departmentName": "Bachelor of Agriculture",
+      "startDate": "2014-04",
+      "endDate": "2018-03"
+    }
+  ],
+  "works": [
+    {
+      "title": "A GRAS transcription factor regulates far-red light responses via gibberellin-related compounds in Marchantia polymorpha",
+      "journalTitle": "The Plant Cell",
+      "publicationYear": 2026,
+      "doi": "10.1093/plcell/koag188",
+      "url": "https://doi.org/10.1093/plcell/koag188",
+      "type": "journal-article",
+      "citationCount": 0,
+      "authors": [
+        {
+          "name": "Eita Shimokawa",
+          "orcid": "0009-0000-8944-633X"
+        },
+        {
+          "name": "Maiko Okabe",
+          "orcid": "0009-0005-4056-8412"
+        },
+        {
+          "name": "Rui Sun",
+          "orcid": "0000-0001-6599-0488"
+        },
+        {
+          "name": "Shogo Kawamura",
+          "orcid": "0000-0002-3066-2940"
+        },
+        {
+          "name": "Yoshihiro Yoshitake",
+          "orcid": "0000-0003-0597-5651"
+        },
+        {
+          "name": "Yukiko Yasui",
+          "orcid": "0000-0003-1534-0828"
+        },
+        {
+          "name": "Shohei Yamaoka",
+          "orcid": "0000-0003-4154-9967"
+        },
+        {
+          "name": "Kiyoshi Mashiguchi",
+          "orcid": "0000-0002-7234-887X"
+        },
+        {
+          "name": "Shinjiro Yamaguchi",
+          "orcid": "0000-0002-0786-1757"
+        },
+        {
+          "name": "Takayuki Kohchi",
+          "orcid": "0000-0002-9712-4872"
+        }
+      ]
+    },
+    {
+      "title": "MarpolBase: genome database for Marchantia polymorpha featuring high quality reference genome sequences",
+      "journalTitle": "Plant and Cell Physiology",
+      "publicationYear": 2026,
+      "doi": "10.1093/pcp/pcaf159",
+      "url": "https://doi.org/10.1093/pcp/pcaf159",
+      "type": "journal-article",
+      "citationCount": 27,
+      "authors": [
+        {
+          "name": "Yasuhiro Tanizawa",
+          "orcid": "0000-0002-6294-3309"
+        },
+        {
+          "name": "Takako Mochizuki",
+          "orcid": "0000-0002-2044-0682"
+        },
+        {
+          "name": "Masaru Yagura",
+          "orcid": "0000-0003-0623-3924"
+        },
+        {
+          "name": "Mika Sakamoto",
+          "orcid": "0000-0003-4636-6959"
+        },
+        {
+          "name": "Takatomo Fujisawa",
+          "orcid": "0000-0001-8978-3344"
+        },
+        {
+          "name": "Shogo Kawamura",
+          "orcid": "0000-0002-3066-2940"
+        },
+        {
+          "name": "Eita Shimokawa",
+          "orcid": "0009-0000-8944-633X"
+        },
+        {
+          "name": "Shohei Yamaoka",
+          "orcid": "0000-0003-4154-9967"
+        },
+        {
+          "name": "Ryuichi Nishihama",
+          "orcid": "0000-0002-7032-732X"
+        },
+        {
+          "name": "John L Bowman",
+          "orcid": "0000-0001-7347-3691"
+        },
+        {
+          "name": "Frédéric Berger",
+          "orcid": "0000-0002-3609-8260"
+        },
+        {
+          "name": "Katsuyuki T Yamato",
+          "orcid": "0000-0002-7130-0911"
+        },
+        {
+          "name": "Takayuki Kohchi",
+          "orcid": "0000-0002-9712-4872"
+        },
+        {
+          "name": "Yasukazu Nakamura",
+          "orcid": "0000-0002-6782-5715"
+        }
+      ]
+    },
+    {
+      "title": "A SABATH family enzyme regulates development via the gibberellin-related pathway in the liverwort Marchantia polymorpha",
+      "publicationYear": 2025,
+      "doi": "10.64898/2025.12.11.693594",
+      "url": "https://doi.org/10.64898/2025.12.11.693594",
+      "type": "preprint",
+      "citationCount": 0,
+      "authors": [
+        {
+          "name": "Shogo Kawamura",
+          "orcid": "0000-0002-3066-2940"
+        },
+        {
+          "name": "Eita Shimokawa",
+          "orcid": "0009-0000-8944-633X"
+        },
+        {
+          "name": "Maika Ito",
+          "orcid": "0009-0003-3116-9837"
+        },
+        {
+          "name": "Isuzu Nakamura",
+          "orcid": "0009-0007-5528-3764"
+        },
+        {
+          "name": "Takehiko Kanazawa",
+          "orcid": "0000-0003-0472-2273"
+        },
+        {
+          "name": "Megumi Iwano",
+          "orcid": "0000-0002-5280-1649"
+        },
+        {
+          "name": "Rui Sun",
+          "orcid": "0000-0001-6599-0488"
+        },
+        {
+          "name": "Yoshihiro Yoshitake",
+          "orcid": "0000-0003-0597-5651"
+        },
+        {
+          "name": "Shohei Yamaoka",
+          "orcid": "0000-0003-4154-9967"
+        },
+        {
+          "name": "Shinjiro Yamaguchi",
+          "orcid": "0000-0002-0786-1757"
+        },
+        {
+          "name": "Takashi Ueda",
+          "orcid": "0000-0002-5190-892X"
+        },
+        {
+          "name": "Misako Kato",
+          "orcid": "0009-0004-8550-6074"
+        },
+        {
+          "name": "Takayuki Kohchi",
+          "orcid": "0000-0002-9712-4872"
+        }
+      ]
+    },
+    {
+      "title": "Insights into convergent evolution of cosexuality in liverworts from the Marchantia quadrata genome",
+      "journalTitle": "Cell Reports",
+      "publicationYear": 2025,
+      "doi": "10.1016/j.celrep.2025.115503",
+      "url": "https://doi.org/10.1016/j.celrep.2025.115503",
+      "type": "journal-article",
+      "citationCount": 9,
+      "authors": [
+        {
+          "name": "Giacomo Potente"
+        },
+        {
+          "name": "Yukiko Yasui"
+        },
+        {
+          "name": "Eita Shimokawa"
+        },
+        {
+          "name": "Jerry Jenkins"
+        },
+        {
+          "name": "Rachel N. Walstead"
+        },
+        {
+          "name": "Jane Grimwood"
+        },
+        {
+          "name": "Jeremy Schmutz"
+        },
+        {
+          "name": "Jim Leebens-Mack"
+        },
+        {
+          "name": "Tomas Bruna"
+        },
+        {
+          "name": "Navneet Kaur"
+        },
+        {
+          "name": "Raymond Lee"
+        },
+        {
+          "name": "Sumaira Zama"
+        },
+        {
+          "name": "Tomoha Tanaka"
+        },
+        {
+          "name": "Yuka Umeya"
+        },
+        {
+          "name": "Shogo Kawamura"
+        },
+        {
+          "name": "Katsuyuki T. Yamato"
+        },
+        {
+          "name": "Katsushi Yamaguchi"
+        },
+        {
+          "name": "Shuji Shigenobu"
+        },
+        {
+          "name": "Masaki Shimamura"
+        },
+        {
+          "name": "Takayuki Kohchi"
+        },
+        {
+          "name": "Péter Szövényi",
+          "orcid": "0000-0002-0324-4639"
+        }
+      ]
+    },
+    {
+      "title": "Harnessing Deep Learning to Analyze Cryptic Morphological Variability of Marchantia polymorpha",
+      "journalTitle": "Plant And Cell Physiology",
+      "publicationYear": 2023,
+      "doi": "10.1093/pcp/pcad117",
+      "url": "https://doi.org/10.1093/pcp/pcad117",
+      "type": "journal-article",
+      "citationCount": 10,
+      "authors": [
+        {
+          "name": "Yoko Tomizawa"
+        },
+        {
+          "name": "Naoki Minamino"
+        },
+        {
+          "name": "Eita Shimokawa"
+        },
+        {
+          "name": "Shogo Kawamura",
+          "orcid": "0000-0002-3066-2940"
+        },
+        {
+          "name": "Aino Komatsu",
+          "orcid": "0000-0001-7511-7236"
+        },
+        {
+          "name": "Takuma Hiwatashi"
+        },
+        {
+          "name": "Ryuichi Nishihama",
+          "orcid": "0000-0002-7032-732X"
+        },
+        {
+          "name": "Takashi Ueda",
+          "orcid": "0000-0002-5190-892X"
+        },
+        {
+          "name": "Takayuki Kohchi",
+          "orcid": "0000-0002-9712-4872"
+        },
+        {
+          "name": "Yohei Kondo",
+          "orcid": "0000-0002-2801-4522"
+        }
+      ]
+    },
+    {
+      "title": "MarpolBase Expression: A Web-Based, Comprehensive Platform for Visualization and Analysis of Transcriptomes in the Liverwort Marchantia polymorpha",
+      "journalTitle": "Plant and Cell Physiology",
+      "publicationYear": 2022,
+      "doi": "10.1093/pcp/pcac129",
+      "url": "https://doi.org/10.1093/pcp/pcac129",
+      "type": "journal-article",
+      "citationCount": 83,
+      "authors": [
+        {
+          "name": "Shogo Kawamura",
+          "orcid": "0000-0002-3066-2940"
+        },
+        {
+          "name": "Facundo Romani",
+          "orcid": "0000-0003-3954-6740"
+        },
+        {
+          "name": "Masaru Yagura",
+          "orcid": "0000-0003-0623-3924"
+        },
+        {
+          "name": "Takako Mochizuki",
+          "orcid": "0000-0002-2044-0682"
+        },
+        {
+          "name": "Mika Sakamoto",
+          "orcid": "0000-0003-4636-6959"
+        },
+        {
+          "name": "Shohei Yamaoka",
+          "orcid": "0000-0003-4154-9967"
+        },
+        {
+          "name": "Ryuichi Nishihama",
+          "orcid": "0000-0002-7032-732X"
+        },
+        {
+          "name": "Yasukazu Nakamura",
+          "orcid": "0000-0002-6782-5715"
+        },
+        {
+          "name": "Katsuyuki T Yamato",
+          "orcid": "0000-0002-7130-0911"
+        },
+        {
+          "name": "John L Bowman",
+          "orcid": "0000-0001-7347-3691"
+        },
+        {
+          "name": "Takayuki Kohchi",
+          "orcid": "0000-0002-9712-4872"
+        },
+        {
+          "name": "Yasuhiro Tanizawa",
+          "orcid": "0000-0002-6294-3309"
+        }
+      ]
+    },
+    {
+      "title": "Diminished Auxin Signaling Triggers Cellular Reprogramming by Inducing a Regeneration Factor in the Liverwort <i>Marchantia polymorpha</i>",
+      "journalTitle": "Plant and Cell Physiology",
+      "publicationYear": 2022,
+      "doi": "10.1093/pcp/pcac004",
+      "url": "https://doi.org/10.1093/pcp/pcac004",
+      "type": "journal-article",
+      "citationCount": 69,
+      "authors": [
+        {
+          "name": "Sakiko Ishida"
+        },
+        {
+          "name": "Hidemasa Suzuki",
+          "orcid": "0000-0002-1940-9434"
+        },
+        {
+          "name": "Aya Iwaki"
+        },
+        {
+          "name": "Shogo Kawamura"
+        },
+        {
+          "name": "Shohei Yamaoka"
+        },
+        {
+          "name": "Mikiko Kojima",
+          "orcid": "0000-0002-2967-5082"
+        },
+        {
+          "name": "Yumiko Takebayashi"
+        },
+        {
+          "name": "Katsushi Yamaguchi"
+        },
+        {
+          "name": "Shuji Shigenobu"
+        },
+        {
+          "name": "Hitoshi Sakakibara",
+          "orcid": "0000-0001-5449-6492"
+        },
+        {
+          "name": "Takayuki Kohchi",
+          "orcid": "0000-0002-9712-4872"
+        },
+        {
+          "name": "Ryuichi Nishihama",
+          "orcid": "0000-0002-7032-732X"
+        }
+      ]
+    },
+    {
+      "title": "Identification of the sex-determining factor in the liverwort Marchantia polymorpha reveals unique evolution of sex chromosomes in a haploid system",
+      "journalTitle": "Current Biology",
+      "publicationYear": 2021,
+      "doi": "10.1016/j.cub.2021.10.023",
+      "url": "https://doi.org/10.1016/j.cub.2021.10.023",
+      "type": "journal-article",
+      "citationCount": 80,
+      "authors": [
+        {
+          "name": "Miyuki Iwasaki"
+        },
+        {
+          "name": "Tomoaki Kajiwara",
+          "orcid": "0000-0002-1910-5086"
+        },
+        {
+          "name": "Yukiko Yasui"
+        },
+        {
+          "name": "Yoshihiro Yoshitake"
+        },
+        {
+          "name": "Motoki Miyazaki"
+        },
+        {
+          "name": "Shogo Kawamura"
+        },
+        {
+          "name": "Noriyuki Suetsugu"
+        },
+        {
+          "name": "Ryuichi Nishihama",
+          "orcid": "0000-0002-7032-732X"
+        },
+        {
+          "name": "Shohei Yamaoka"
+        },
+        {
+          "name": "Dierk Wanke",
+          "orcid": "0000-0002-7083-1550"
+        },
+        {
+          "name": "Kenji Hashimoto"
+        },
+        {
+          "name": "Kazuyuki Kuchitsu"
+        },
+        {
+          "name": "Sean A. Montgomery",
+          "orcid": "0000-0003-1680-4858"
+        },
+        {
+          "name": "Shilpi Singh"
+        },
+        {
+          "name": "Yasuhiro Tanizawa"
+        },
+        {
+          "name": "Masaru Yagura"
+        },
+        {
+          "name": "Takako Mochizuki"
+        },
+        {
+          "name": "Mika Sakamoto"
+        },
+        {
+          "name": "Yasukazu Nakamura"
+        },
+        {
+          "name": "Chang Liu",
+          "orcid": "0000-0003-2859-4288"
+        },
+        {
+          "name": "Frédéric Berger",
+          "orcid": "0000-0002-3609-8260"
+        },
+        {
+          "name": "Katsuyuki T. Yamato",
+          "orcid": "0000-0002-7130-0911"
+        },
+        {
+          "name": "John L. Bowman",
+          "orcid": "0000-0001-7347-3691"
+        },
+        {
+          "name": "Takayuki Kohchi",
+          "orcid": "0000-0002-9712-4872"
+        }
+      ]
+    }
+  ],
+  "fundings": []
+}
