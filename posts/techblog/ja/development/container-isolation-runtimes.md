@@ -61,6 +61,40 @@ gVisor、FirecrackerやCloud Hypervisor、Kata Containersは同じ技術層の�
 - **gVisor（`runsc`）と Kata Containers（`containerd-shim-kata-v2`）**：OCIランタイムやcontainerd shim v2 / CRI層に位置し、Kubernetesの `RuntimeClass` として差し替える。
 - **Firecracker と Cloud Hypervisor**：KVM（Cloud HypervisorはMSHVも）で仮想マシンを動かすVMM層に位置し、Kata Containersがバックエンドとして呼び出す包含関係にある。
 
+包含関係を図にすると次のとおりです。Kataはランタイム層に位置し、VMM層の部品をバックエンドとして呼び出します。
+
+```mermaid
+graph TB
+  subgraph RT["OCI / CRI ランタイムの層"]
+    RC["RuntimeClass"]
+    RUNC["通常コンテナ (runc)"]
+    RUNSC["gVisor (runsc)"]
+    KATA["Kata Containers (shim v2 / runtime-rs)"]
+    RC --> RUNC
+    RC --> RUNSC
+    RC --> KATA
+  end
+  subgraph VMML["VMM の層"]
+    QEMU["QEMU"]
+    CH["Cloud Hypervisor"]
+    DB["Dragonball (Kata 内蔵)"]
+    FC["Firecracker"]
+  end
+  ORCH["専用オーケストレータ (AWS Lambda 等)"]
+  KATA --> QEMU
+  KATA --> CH
+  KATA --> DB
+  KATA -.-> FC
+  ORCH --> FC
+  ORCH --> CH
+  QEMU --> HOST["ホストカーネル / KVM"]
+  CH --> HOST
+  DB --> HOST
+  FC --> HOST
+  RUNC --> HOST
+  RUNSC --> HOST
+```
+
 一方、実務ではOCI / Kubernetesを介さず専用オーケストレータから直接VMMを制御する設計（AWS Lambdaや独自のコード実行基盤等）が、gVisorやKataと並ぶ選択肢になります。
 
 ### 2軸で見る境界の引き直し方
@@ -74,6 +108,21 @@ gVisor、FirecrackerやCloud Hypervisor、Kata Containersは同じ技術層の�
 | 専用ゲストカーネル（VM）       | Firecracker / Cloud Hypervisor 等を直接制御 | Kata Containers（QEMU / CH / Dragonball / Firecracker※1 等） |
 
 ※1 Kata 4.x（`runtime-rs`）におけるFirecrackerの位置づけは第5章の注記を参照してください。
+
+syscallの経路で見ると、3方式の違いは「アプリとホストカーネルの間に何が挟まるか」に表れます。
+
+```mermaid
+graph LR
+  subgraph A["通常コンテナ"]
+    A1["アプリ"] --> A2["ホストカーネル"]
+  end
+  subgraph B["gVisor"]
+    B1["アプリ"] --> B2["Sentry"] --> B3["ホストカーネル"]
+  end
+  subgraph C["Kata / microVM"]
+    C1["アプリ"] --> C2["ゲストカーネル"] --> C3["VMM"] --> C4["ホストカーネル / KVM"]
+  end
+```
 
 なお、VMかどうかの境界線はKVMの有無ではなく、独立したゲストカーネルを起動するかで分かれます（gVisorのKVMプラットフォームは第3章で扱います）。
 
@@ -186,6 +235,25 @@ Kataの実行構造は次の3点です（[architecture/README.md](https://github
 - **Pod ごとに 1 shim + 1 VM**：containerd shim v2互換で、同一Pod内の複数コンテナは同じVM内に配置される。
 - **`kata-agent` と ttRPC over VSOCK**：ホスト側ランタイムとゲスト内のRust製 `kata-agent` が `vsock` 上のttRPCでコンテナを制御する。エージェントのAPIをRegoポリシーで制限できる。
 - **ゲスト内での再コンテナ化**：VM内でも各ワークロードをcgroupとnamespaceでコンテナ化し、VM環境からの隔離、同一Pod内コンテナ間の隔離、リソース管理を維持する。
+
+実行構造を図にすると次のとおりです。ホスト側のshimがVMM経由でVMを起動し、ゲスト内の `kata-agent` がコンテナの生成と管理を引き受けます。
+
+```mermaid
+graph TB
+  subgraph HOSTG["ホスト"]
+    CD["containerd"] --> SHIM["shim v2 / runtime-rs"]
+    SHIM --> VMM["VMM (QEMU / Cloud Hypervisor / Dragonball 等)"]
+  end
+  subgraph GUEST["ゲスト VM (Pod ごとに 1 台)"]
+    AGENT["kata-agent"]
+    C1["コンテナ A"]
+    C2["コンテナ B"]
+    AGENT --> C1
+    AGENT --> C2
+  end
+  SHIM -- "ttRPC over VSOCK" --> AGENT
+  VMM -.-> AGENT
+```
 
 ### バックエンド VMM の選択と、層の違いによる 2 つの注意点
 
