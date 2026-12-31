@@ -6,7 +6,7 @@ category: "techblog"
 lang: en
 tags: ["astro", "frontend"]
 created_at: 2024-09-23
-updated_at: 2026-12-12
+updated_at: 2026-12-31
 ---
 
 This post was originally published in 2024 for a Next.js static export setup and has been rewritten for the current stack and Pagefind releases.
@@ -19,13 +19,13 @@ The official documentation describes it as follows:
 
 > Pagefind is a fully static search library that aims to perform well on large sites, while using as little of your users' bandwidth as possible, and without hosting any infrastructure. Pagefind runs after Hugo, Eleventy, Jekyll, Next, Astro, SvelteKit, or any other website framework. The installation process is always the same: Pagefind only requires a folder containing the built static files of your website, so in most cases no configuration is needed to get started.
 
-:gh-meta[CloudCannon/pagefind] is built around WebAssembly, indexing generated HTML files at build time and running search in the browser with no dedicated search backend.
+:gh-meta[Pagefind/pagefind] is built around WebAssembly, indexing generated HTML files at build time and running search in the browser with no dedicated search backend.
 Because it only inspects the built static output directory, migrating the site itself from one framework to another barely affects the search setup.
 
 ## What Changed Since 2024
 
 Both this site and Pagefind itself have evolved since the 2024 version of this article.
-At the time of this rewrite, the latest release on npm is `1.6.0`, and this site runs `1.5.2`.
+As of the end of December 2026, the latest release on npm is `1.6.0`, and this site uses that same version.
 
 Pagefind `1.5.0` introduced several practical improvements:
 
