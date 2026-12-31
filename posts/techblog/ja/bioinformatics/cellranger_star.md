@@ -7,9 +7,12 @@ category: techblog
 tags:
   - bioinformatics
   - sc-rnaseq
+  - archive
 created_at: "2022-05-20T18:42:50+00:00"
-updated_at: "2022-05-20T18:42:50+00:00"
+updated_at: "2026-12-31T00:00:00+00:00"
 ---
+
+> **この記事はCell Ranger 3.0.2当時の記録です。** ranger-3.0.2のダウンロードURLは2020年5月に期限が切れており、下のDockerfileはそのままではビルドできません。2026年12月時点の最新版は11.0.0です。今使う場合は[公式ドキュメント](https://www.10xgenomics.com/support/software/cell-ranger)を参照してください。
 
 ## TL;DR
 
