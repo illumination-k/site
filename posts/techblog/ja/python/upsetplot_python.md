@@ -8,14 +8,16 @@ tags:
   - python
   - plot
 created_at: "2022-05-20T18:42:50+00:00"
-updated_at: "2022-05-20T18:42:50+00:00"
+updated_at: "2026-12-31T00:00:00+00:00"
 ---
 
 ## TL;DR
 
-集合関係の包含関係を示す際、2つや3つならベン図がわかりやすいですが、集合関係の数が増えてくるとベン図だと理解しにくくなることがあります。そこで便利なのが、Alexander Lexが2014年に提唱したUpSetPlotです。Pythonで利用する場合は以下のパッケージが定期的にメンテされており安心です（2021/8現在）
+集合関係の包含関係を示す際、2つや3つならベン図がわかりやすいですが、集合関係の数が増えてくるとベン図だと理解しにくくなることがあります。そこで便利なのが、Alexander Lexが2014年に提唱したUpSetPlotです。Pythonで利用する場合は以下のパッケージがあります。
 
 ::gh-card[jnothman/UpSetPlot]
+
+ただし、最新リリースは2023年12月の0.9.0で、しばらく更新がありません（2026年12月現在）。0.9.0は、pandas 3系では描画時に`Invalid RGBA argument: nan`のエラーになります。`show_counts`を指定した場合は、NumPy 2.4以降でも`TypeError`になります。そのため、この記事ではpandas 2系とNumPy 2.3系を使います（pandas 2.3.3とNumPy 2.3.5で動作確認）。
 
 Rでの実装例は[こちらのサイト](https://stats.biopapyrus.jp/r/graph/upset.html)を参考にしてください。
 
@@ -43,7 +45,7 @@ Rでの実装例は[こちらのサイト](https://stats.biopapyrus.jp/r/graph/u
 ### Install
 
 ```bash
-pip install upsetplot
+pip install upsetplot matplotlib-venn "pandas<3" "numpy<2.4"
 ```
 
 ### サンプルデータの生成
@@ -77,9 +79,10 @@ Name: value, dtype: int64
 サンプルデータを使ってベン図を作成します。ベン図の作成には、matplotlibのvenn3を使用します。
 
 ```python
+import matplotlib.pyplot as plt
 from matplotlib_venn import venn3
 
-venn3(subsets=(24, 1279, 429, 28, 90, 5882, 1957), set_labels=("cat0", "cat1", "cat2"))
+venn3(subsets=(24, 1279, 429, 283, 90, 5882, 1957), set_labels=("cat0", "cat1", "cat2"))
 plt.show()
 ```
 
@@ -93,6 +96,7 @@ plt.show()
 サンプルデータを使って、同様にUpset Plotを作成します。
 
 ```python
+import matplotlib.pyplot as plt
 from upsetplot import plot
 
 plot(examples, show_counts="%d")
@@ -120,48 +124,51 @@ plt.show()
 
 ### Upset Plotの拡張
 
-scikit-learnに登録されているbostonの住宅データを使ってupsetplotの拡張を試してみましょう。
+scikit-learnに登録されている糖尿病データ（`load_diabetes`）を使ってupsetplotの拡張を試してみましょう。目的変数は、1年後の病気の進行度です。
 
-scikit-learnがない場合はインストールします。またデータ操作にpandasを使うのでpandasもインストールします。
+scikit-learnがない場合はインストールします。`add_catplot`は内部でseabornを使うので、seabornもインストールします。
 
 ```bash
-pip install scikit-learn pandas
+pip install scikit-learn seaborn "pandas<3" "numpy<2.4"
 ```
 
 拡張には`UpSet`クラスを作成し、`add_catplot`メソッドを使用します。
 
 ```python
 import pandas as pd
-from sklearn.datasets import load_boston
+from sklearn.datasets import load_diabetes
 import matplotlib.pyplot as plt
 from upsetplot import UpSet
 
-boston = load_boston()
-boston_df = pd.DataFrame(boston.data, columns=boston.feature_names)
+# scaled=Falseで元の単位のまま読み込む
+diabetes = load_diabetes(as_frame=True, scaled=False)
+diabetes_df = diabetes.data
 
 # speamanの相関係数が高いものを上から5つとってくる
-correls = boston_df.corrwith(pd.Series(boston.target), method="spearman").sort_values()
+correls = diabetes_df.corrwith(diabetes.target, method="spearman").sort_values()
 top_features = correls.index[-5:]
 
 # とってきた特徴量に対してmedianより高いものをTrue or Falseで取得
-boston_above_avg = boston_df > boston_df.median(axis=0)
-boston_above_avg = boston_above_avg[top_features]
-boston_above_avg = boston_above_avg.rename(columns=lambda x: x + ">")
+diabetes_above_median = diabetes_df > diabetes_df.median(axis=0)
+diabetes_above_median = diabetes_above_median[top_features]
+diabetes_above_median = diabetes_above_median.rename(columns=lambda x: x + ">")
 
 # True or Falseでとってきたものをmulti indexとして設定
-boston_df = pd.concat((boston_df, boston_above_avg), axis=1)
-boston_df = boston_df.set_index(list(boston_above_avg.columns))
-boston_df = boston_df.assign(median_value=boston.target)
+diabetes_df = pd.concat((diabetes_df, diabetes_above_median), axis=1)
+diabetes_df = diabetes_df.set_index(list(diabetes_above_median.columns))
+diabetes_df = diabetes_df.assign(progression=diabetes.target.to_numpy())
 
 # 描画 add_catplot methodを使うことでupsetplotを拡張できる
-upset = UpSet(boston_df, subset_size="count", intersection_plot_elements=3)
-upset.add_catplot(value="median_value", kind="strip", color="blue")
-upset.add_catplot(value="AGE", kind="strip", color="black")
+upset = UpSet(diabetes_df, subset_size="count", intersection_plot_elements=3)
+upset.add_catplot(value="progression", kind="strip", color="blue")
+upset.add_catplot(value="age", kind="strip", color="black")
 upset.plot()
 plt.show()
 ```
 
 ![upsetplot_ext_python](../../../public/upsetplot/upsetplot_ext_python.png)
+
+青が病気の進行度（`progression`）、黒が年齢（`age`）です。`bmi`や`s5`（中性脂肪の対数とされる値）などが揃って中央値を超えているグループほど、進行度が高い傾向が見えます。
 
 ### カテゴリのリストからUpset Plotを作成する
 

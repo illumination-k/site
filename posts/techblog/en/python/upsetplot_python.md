@@ -8,14 +8,16 @@ tags:
   - python
   - plot
 created_at: "2022-05-20T18:42:50+00:00"
-updated_at: "2022-05-20T18:42:50+00:00"
+updated_at: "2026-12-31T00:00:00+00:00"
 ---
 
 ## TL;DR
 
-When showing inclusion relationships between sets, Venn diagrams are easy to understand for two or three sets, but as the number of sets increases, Venn diagrams become harder to interpret. A useful alternative is the UpSet plot, proposed by Alexander Lex in 2014. For Python, the following package is regularly maintained and reliable (as of August 2021):
+When showing inclusion relationships between sets, Venn diagrams are easy to understand for two or three sets, but as the number of sets increases, Venn diagrams become harder to interpret. A useful alternative is the UpSet plot, proposed by Alexander Lex in 2014. For Python, the following package is available:
 
 ::gh-card[jnothman/UpSetPlot]
+
+Note that the latest release is 0.9.0 from December 2023, and it has not been updated for a while (as of December 2026). With pandas 3, version 0.9.0 fails to draw with `Invalid RGBA argument: nan`. With NumPy 2.4 or later, it also raises a `TypeError` when `show_counts` is set. This article therefore uses pandas 2 and NumPy 2.3 (tested with pandas 2.3.3 and NumPy 2.3.5).
 
 For an R implementation example, please refer to [this site](https://stats.biopapyrus.jp/r/graph/upset.html).
 
@@ -43,7 +45,7 @@ Figure 3. Sorting in UpSet plots (Lex et al., 2014 Fig. 6)
 ### Install
 
 ```bash
-pip install upsetplot
+pip install upsetplot matplotlib-venn "pandas<3" "numpy<2.4"
 ```
 
 ### Generating Sample Data
@@ -77,9 +79,10 @@ Name: value, dtype: int64
 Let's create a Venn diagram using the sample data. We use matplotlib's venn3 to create the Venn diagram.
 
 ```python
+import matplotlib.pyplot as plt
 from matplotlib_venn import venn3
 
-venn3(subsets=(24, 1279, 429, 28, 90, 5882, 1957), set_labels=("cat0", "cat1", "cat2"))
+venn3(subsets=(24, 1279, 429, 283, 90, 5882, 1957), set_labels=("cat0", "cat1", "cat2"))
 plt.show()
 ```
 
@@ -93,6 +96,7 @@ When the quantities are skewed, it becomes a bit hard to understand.
 Let's create an UpSet plot using the same sample data.
 
 ```python
+import matplotlib.pyplot as plt
 from upsetplot import plot
 
 plot(examples, show_counts="%d")
@@ -120,48 +124,51 @@ plt.show()
 
 ### Extending UpSet Plots
 
-Let's try extending UpSet plots using the Boston housing dataset from scikit-learn.
+Let's try extending UpSet plots using the diabetes dataset from scikit-learn (`load_diabetes`). The target is disease progression one year after baseline.
 
-Install scikit-learn if you don't have it. We also use pandas for data manipulation, so install that too.
+Install scikit-learn if you don't have it. `add_catplot` uses seaborn internally, so install that too.
 
 ```bash
-pip install scikit-learn pandas
+pip install scikit-learn seaborn "pandas<3" "numpy<2.4"
 ```
 
 For extensions, create an `UpSet` class and use the `add_catplot` method.
 
 ```python
 import pandas as pd
-from sklearn.datasets import load_boston
+from sklearn.datasets import load_diabetes
 import matplotlib.pyplot as plt
 from upsetplot import UpSet
 
-boston = load_boston()
-boston_df = pd.DataFrame(boston.data, columns=boston.feature_names)
+# scaled=False loads the features in their original units
+diabetes = load_diabetes(as_frame=True, scaled=False)
+diabetes_df = diabetes.data
 
 # Get the top 5 features with highest Spearman correlation
-correls = boston_df.corrwith(pd.Series(boston.target), method="spearman").sort_values()
+correls = diabetes_df.corrwith(diabetes.target, method="spearman").sort_values()
 top_features = correls.index[-5:]
 
 # For the selected features, get True/False for whether they are above the median
-boston_above_avg = boston_df > boston_df.median(axis=0)
-boston_above_avg = boston_above_avg[top_features]
-boston_above_avg = boston_above_avg.rename(columns=lambda x: x + ">")
+diabetes_above_median = diabetes_df > diabetes_df.median(axis=0)
+diabetes_above_median = diabetes_above_median[top_features]
+diabetes_above_median = diabetes_above_median.rename(columns=lambda x: x + ">")
 
 # Set the True/False values as a multi-index
-boston_df = pd.concat((boston_df, boston_above_avg), axis=1)
-boston_df = boston_df.set_index(list(boston_above_avg.columns))
-boston_df = boston_df.assign(median_value=boston.target)
+diabetes_df = pd.concat((diabetes_df, diabetes_above_median), axis=1)
+diabetes_df = diabetes_df.set_index(list(diabetes_above_median.columns))
+diabetes_df = diabetes_df.assign(progression=diabetes.target.to_numpy())
 
 # Draw: Use the add_catplot method to extend the UpSet plot
-upset = UpSet(boston_df, subset_size="count", intersection_plot_elements=3)
-upset.add_catplot(value="median_value", kind="strip", color="blue")
-upset.add_catplot(value="AGE", kind="strip", color="black")
+upset = UpSet(diabetes_df, subset_size="count", intersection_plot_elements=3)
+upset.add_catplot(value="progression", kind="strip", color="blue")
+upset.add_catplot(value="age", kind="strip", color="black")
 upset.plot()
 plt.show()
 ```
 
 ![upsetplot_ext_python](../../../public/upsetplot/upsetplot_ext_python.png)
+
+Blue shows disease progression (`progression`) and black shows age (`age`). Groups in which features such as `bmi` and `s5` (thought to be the log of triglycerides) are all above the median tend to show higher progression.
 
 ### Creating UpSet Plots from Category Lists
 
