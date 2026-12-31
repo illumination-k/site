@@ -2,8 +2,8 @@
   description = "Companion flake for the 'mise cargo backend speedup via aqua + cargo-binstall' post";
 
   inputs = {
-    # Pinned to a specific commit on nixos-25.11 as of 2026-04-17.
-    nixpkgs.url = "github:NixOS/nixpkgs/1766437c5509f444c1b15331e82b8b6a9b967000";
+    # Pinned to a specific commit on nixos-26.11 as of 2026-12-31 (mise 2026.10.17).
+    nixpkgs.url = "github:NixOS/nixpkgs/02a9f7a576edafdffba565cbfd9fabf5996e88f6";
   };
 
   outputs = { self, nixpkgs }:
