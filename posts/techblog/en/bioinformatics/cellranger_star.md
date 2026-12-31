@@ -7,9 +7,12 @@ category: techblog
 tags:
   - bioinformatics
   - sc-rnaseq
+  - archive
 created_at: "2022-05-20T18:42:50+00:00"
-updated_at: "2022-05-20T18:42:50+00:00"
+updated_at: "2026-12-31T00:00:00+00:00"
 ---
+
+> **This article is a record of Cell Ranger 3.0.2.** The download URL for ranger-3.0.2 expired in May 2020, so the Dockerfile below no longer builds as is. The latest version as of December 2026 is 11.0.0. If you use Cell Ranger today, see the [official documentation](https://www.10xgenomics.com/support/software/cell-ranger).
 
 ## TL;DR
 
