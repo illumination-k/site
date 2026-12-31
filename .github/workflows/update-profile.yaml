@@ -1,0 +1,106 @@
+name: update profile
+
+# Refresh the committed ORCID profile snapshot (web/data/profile.json).
+# When anything other than `fetchedAt` changed, open (or update) a PR and
+# enable auto-merge. The PR is pushed/created with a GitHub App token so that
+# `node CI` and `web build` run on it (events from GITHUB_TOKEN do not trigger
+# workflows), and auto-merge waits for the required checks.
+#
+# Required settings:
+#   - Environment `profile-update` holding vars.PROFILE_BOT_CLIENT_ID and
+#     secrets.PROFILE_BOT_PRIVATE_KEY for a
+#     GitHub App with Contents: write, Pull requests: write, installed on this repo
+#   - Repository: "Allow auto-merge" enabled, and required status checks on main
+
+on:
+  schedule:
+    - cron: "17 21 * * 0" # Mon 06:17 JST
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: update-profile
+  cancel-in-progress: false
+
+jobs:
+  update-profile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: profile-update
+    permissions:
+      contents: read
+    env:
+      BRANCH: bot/update-profile
+      PROFILE: web/data/profile.json
+
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+
+      - name: install mise
+        uses: jdx/mise-action@1648a7812b9aeae629881980618f079932869151 # v4.0.1 # zizmor: ignore[cache-poisoning] mise tool cache is content-addressed
+
+      - name: trust
+        run: mise trust -P .mise.toml
+
+      - name: install deps
+        run: pnpm install --frozen-lockfile
+
+      - name: build cli
+        run: pnpm cli:build
+
+      - name: fetch ORCID profile
+        run: |
+          cp "$PROFILE" "$RUNNER_TEMP/profile.old.json"
+          pnpm cli:orcid
+
+      - name: detect changes (ignoring fetchedAt)
+        id: diff
+        run: |
+          if diff -q \
+            <(jq -S 'del(.fetchedAt)' "$RUNNER_TEMP/profile.old.json") \
+            <(jq -S 'del(.fetchedAt)' "$PROFILE") > /dev/null; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            echo "No profile changes."
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+            git --no-pager diff --stat -- "$PROFILE"
+          fi
+
+      - name: create app token
+        if: steps.diff.outputs.changed == 'true'
+        id: app-token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ vars.PROFILE_BOT_CLIENT_ID }}
+          private-key: ${{ secrets.PROFILE_BOT_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+
+      - name: push branch and open PR with auto-merge
+        if: steps.diff.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          APP_SLUG: ${{ steps.app-token.outputs.app-slug }}
+        run: |
+          set -euo pipefail
+          user_id="$(gh api "/users/${APP_SLUG}%5Bbot%5D" --jq .id)"
+          git config user.name "${APP_SLUG}[bot]"
+          git config user.email "${user_id}+${APP_SLUG}[bot]@users.noreply.github.com"
+
+          git switch -C "$BRANCH"
+          git add "$PROFILE"
+          git commit -m "Update ORCID profile snapshot"
+          git push --force "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "HEAD:refs/heads/${BRANCH}"
+
+          pr="$(gh pr list --repo "$GITHUB_REPOSITORY" --head "$BRANCH" --state open --json number --jq '.[0].number // empty')"
+          if [ -z "$pr" ]; then
+            gh pr create --repo "$GITHUB_REPOSITORY" --base main --head "$BRANCH" \
+              --title "Update ORCID profile snapshot" \
+              --body "Automated refresh of \`${PROFILE}\` from ORCID by the \`update profile\` workflow."
+            pr="$(gh pr list --repo "$GITHUB_REPOSITORY" --head "$BRANCH" --state open --json number --jq '.[0].number')"
+          fi
+          gh pr merge "$pr" --repo "$GITHUB_REPOSITORY" --auto --squash --delete-branch

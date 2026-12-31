@@ -11,6 +11,7 @@
     "**/.astro",
     "**/dist",
     "**/dump",
+    "web/data/profile.json",
     "web/src/**",
     "pnpm-lock.yaml",
     "mise.lock",
