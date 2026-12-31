@@ -8,7 +8,7 @@ tags:
   - frontend
   - javascript
 created_at: "2022-05-20T18:42:50+00:00"
-updated_at: "2022-05-20T18:42:50+00:00"
+updated_at: "2026-12-31T00:00:00+00:00"
 ---
 
 ## TL;DR
@@ -19,7 +19,7 @@ JavaScriptのランダムは非常に使い勝手が悪いので選択肢とか�
 
 ### Math.random
 
-とりあえず一番簡易的なのは[Math.random](https://developer.mozilla.org/ja/docs/Web/JavaScript/Reference/Global_Objects/Math/random)を使う手法です。この関数は`[0, 1]`の範囲の乱数を生成します。ただ、これはseed値を指定できないので嬉しくないです。
+とりあえず一番簡易的なのは[Math.random](https://developer.mozilla.org/ja/docs/Web/JavaScript/Reference/Global_Objects/Math/random)を使う手法です。この関数は`[0, 1)`の範囲（0以上1未満）の乱数を生成します。ただ、これはseed値を指定できないので嬉しくないです。
 
 ```js
 const rand = Math.random();
@@ -104,6 +104,8 @@ const randomizer = function (max) {
 
 でいいです。
 
+`XorShift`を使う場合は、`randomizer`の中で`new XorShift()`をしないように注意してください。seedのデフォルトは`Date.now()`なので、呼ぶたびに作り直すと同じミリ秒の間は同じ値しか返らず、シャッフルの結果が大きく偏ります。
+
 ### Fisher-Yates shuffle
 
 ```js
@@ -120,8 +122,9 @@ function fisherYatesShuffle(array, randomizer) {
 	return newArray;
 }
 
+// 生成器は関数の外で1回だけ作る
+const random = new XorShift(42);
 const randomizer = function (max) {
-	const random = new XorShift();
 	return random.genFromRange(0, max);
 };
 
@@ -129,7 +132,7 @@ let array = [0, 1, 2, 3, 4];
 array = fisherYatesShuffle(array, randomizer);
 
 console.log(array);
-// [ 3, 1, 2, 4, 0 ]
+// [ 4, 1, 3, 2, 0 ]
 ```
 
 ### ダステンフィルドの手法
@@ -138,16 +141,17 @@ console.log(array);
 
 ```js
 function durstenfeldShuffle(array, randomizer) {
-	for (let i = array.length; i > 1; i--) {
-		let j = randomizer((max = i - 1));
+	for (let i = array.length - 1; i > 0; i--) {
+		const j = randomizer(i);
 		[array[i], array[j]] = [array[j], array[i]];
 	}
 
 	return array;
 }
 
+// 生成器は関数の外で1回だけ作る
+const random = new XorShift(42);
 const randomizer = function (max) {
-	const random = new XorShift();
 	return random.genFromRange(0, max);
 };
 
@@ -156,7 +160,7 @@ array = durstenfeldShuffle(array, randomizer);
 
 console.log(array);
 
-// [ 0, 3, 4, 2, 1 ]
+// [ 0, 3, 2, 1, 4 ]
 ```
 
 ## 参考
