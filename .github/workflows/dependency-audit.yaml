@@ -44,3 +44,39 @@ jobs:
 
       - name: pnpm audit (dev + prod)
         run: pnpm audit --audit-level=high
+
+  # mainの監査が落ちたら、修正PRを作るか、すでにある修正PRを更新する。
+  # 書き込み権限を持つので、PRのコードでは動かさない (mainの内容だけを実行する)。
+  # 必要な設定: Settings → Actions → General の
+  #   「Allow GitHub Actions to create and approve pull requests」
+  fix:
+    needs: [pnpm-audit-prod, pnpm-audit-dev]
+    if: failure() && github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write # bot/fix-audit ブランチへのpush
+      pull-requests: write # 修正PRの作成と更新
+      issues: write # 1件も直せなかったときのIssue
+    concurrency:
+      group: fix-audit
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: install mise
+        uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+
+      # lockfileとoverridesを書き換えるだけで、依存のinstallはしない
+      - name: fix vulnerabilities
+        id: fix
+        run: node .github/scripts/fix-audit.mjs "$RUNNER_TEMP/audit-fix"
+
+      - name: open or update the pull request
+        if: steps.fix.outputs.result != 'clean'
+        run: .github/scripts/publish-audit-fix.sh "$RESULT" "$RUNNER_TEMP/audit-fix/body.md"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RESULT: ${{ steps.fix.outputs.result }}

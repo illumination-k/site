@@ -1,7 +1,13 @@
 name: node CI
 
 on:
-  push
+  push:
+  # 監査の修正PRはGITHUB_TOKENでpushされ、pushイベントではCIが動かない。
+  # pull_requestなら「Approve workflows to run」を押せば動く
+  pull_request:
+    paths:
+      - "pnpm-lock.yaml"
+      - "pnpm-workspace.yaml"
 
 permissions:
   contents: read
