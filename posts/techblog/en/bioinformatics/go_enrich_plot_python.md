@@ -10,7 +10,7 @@ tags:
   - bioinformatics
   - python
 created_at: "2022-05-20T18:42:50+00:00"
-updated_at: "2026-03-25T00:00:00+00:00"
+updated_at: "2026-12-31T00:00:00+00:00"
 ---
 
 ## TL;DR
@@ -69,7 +69,7 @@ GO:0045764,1.9573492416484901,263,positive regulation of cellular amino acid met
 
 ## Imports & Configuration
 
-The following settings and libraries are used by default.
+The following settings and libraries are used by default (all the code in this article was run with these versions in December 2026).
 
 ```python
 import seaborn as sns
@@ -78,11 +78,11 @@ import matplotlib as mpl
 import polars as pl
 
 print(sns.__version__)
-# 0.11.2
+# 0.13.2
 print(pl.__version__)
-# 0.13.36
+# 2.2.0
 print(mpl.__version__)
-# 3.4.3
+# 3.11.2
 
 # Seaborn settings — adjust to your preference
 sns.set(style="darkgrid", palette="muted", color_codes=True)
@@ -119,7 +119,7 @@ ax = fig.add_subplot(gs[0:2, 0 : xgs - 2])
 # Convert scores to RGBA
 cmap = plt.get_cmap("gnuplot")
 norm = mpl.colors.Normalize(vmin=0, vmax=10)
-scores = df.select("score").to_series().apply(lambda x: cmap(norm(x))).to_list()
+scores = [cmap(norm(x)) for x in df.select("score").to_series().to_list()]
 
 # barplot
 ax.barh(terms, sizes, color=scores)
@@ -297,20 +297,30 @@ pip install goatools scikit-learn squarify adjustText networkx
 
 First, compute pairwise semantic similarity between GO Terms. The Wang method uses only the graph structure, so it does not require annotation data and is easy to use. If you want to use IC-based methods (Resnik, Lin), you will need to prepare an annotation corpus and `TermCounts` separately.
 
+`goatools` also has a function called `goatools.semantic.semantic_similarity`, but it returns the inverse of the shortest path between GO Terms, not the Wang similarity. For the Wang method, use `SsWang` from `goatools.semsim.termwise.wang`.
+
+GO is updated regularly, so older analysis results may contain terms that have since become obsolete. In the sample data, `GO:0006073`, `GO:0031331`, and `GO:0097502` are obsolete as of the 2026-12-28 release. The figures below are drawn with the remaining 23 terms.
+
 :::details[Code]
 
 ```python
 from goatools.obo_parser import GODag
-from goatools.semantic import semantic_similarity
+from goatools.semsim.termwise.wang import SsWang
 import numpy as np
 import polars as pl
 
 # Download go-basic.obo in advance
-# curl -L -o go-basic.obo "https://release.geneontology.org/2024-06-17/ontology/go-basic.obo"
-godag = GODag("go-basic.obo")
+# curl -L -o go-basic.obo "https://github.com/geneontology/go-ontology/releases/download/v2026-12-28/go-basic.obo"
+# Relationships such as part_of are not loaded by default, so request them explicitly
+godag = GODag("go-basic.obo", optional_attrs={"relationship"})
 
 df = pl.read_csv("example.csv")
+# Obsolete terms are not in godag, so remove them first
+df = df.filter(pl.Series([t in godag for t in df["term"]]))
 go_terms = df.select("term").to_series().to_list()
+
+# Wang method (graph-based). Uses is_a and part_of, as in the original paper
+wang = SsWang(go_terms, godag, relationships={"part_of"})
 
 n = len(go_terms)
 sim_matrix = np.zeros((n, n))
@@ -320,33 +330,28 @@ for i in range(n):
         if i == j:
             sim_matrix[i][j] = 1.0
         else:
-            try:
-                # Compute similarity using the Wang method (graph-based)
-                sim = semantic_similarity(go_terms[i], go_terms[j], godag)
-                sim_matrix[i][j] = sim
-                sim_matrix[j][i] = sim
-            except KeyError:
-                # Skip obsolete terms, etc.
-                sim_matrix[i][j] = 0.0
-                sim_matrix[j][i] = 0.0
+            sim = wang.get_sim(go_terms[i], go_terms[j])
+            sim_matrix[i][j] = sim
+            sim_matrix[j][i] = sim
 ```
 
 :::
 
 ### Clustering
 
-You can also automatically generate clusters from the similarity matrix. Although the sample data already has a cluster column, in practice it is common to cluster based on similarity. Here we use hierarchical clustering from `scipy`.
+You can also automatically generate clusters from the similarity matrix. Although the sample data already has a cluster column, in practice it is common to cluster based on similarity. Here we use hierarchical clustering from `scipy`. If you pass a square matrix directly to `linkage`, it is treated as coordinates rather than distances, so convert it with `squareform` first.
 
 :::details[Code]
 
 ```python
 from scipy.cluster.hierarchy import linkage, fcluster
+from scipy.spatial.distance import squareform
 
 # Convert similarity to distance and perform hierarchical clustering
-Z = linkage(1 - sim_matrix, method="ward")
+Z = linkage(squareform(1 - sim_matrix, checks=False), method="average")
 
 # Cut clusters at a threshold (adjust as needed)
-clusters = fcluster(Z, t=0.7, criterion="distance")
+clusters = fcluster(Z, t=0.8, criterion="distance")
 df = df.with_columns(pl.Series("cluster", [f"C{c}" for c in clusters]))
 ```
 
@@ -392,7 +397,10 @@ g = sns.clustermap(
     linewidths=0.2,
     linecolor="white",
     cbar_kws={"label": "Wang similarity"},
-    method="average",
+    cbar_pos=(0.82, 0.08, 0.02, 0.15),
+    # Use the same dendrogram as the clustering step
+    row_linkage=Z,
+    col_linkage=Z,
 )
 
 g.ax_heatmap.tick_params(axis="x", labelsize=5, rotation=90)
@@ -405,7 +413,7 @@ plt.show()
 
 ### MDS Scatter Plot
 
-Reduce the similarity matrix to 2D using MDS (Multi-Dimensional Scaling) and visualize it as a scatter plot. This is the Python equivalent of the scatter plot in R's `rrvgo`. Semantically similar GO Terms are placed close together, making it useful for getting an overview of the enrichment results.
+Reduce the similarity matrix to 2D using MDS (Multi-Dimensional Scaling) and visualize it as a scatter plot. This is the Python equivalent of the scatter plot in R's `rrvgo`. Semantically similar GO Terms are placed close together, making it useful for getting an overview of the enrichment results. `metric="precomputed"` is the syntax for scikit-learn 1.8 and later. In earlier versions, use `dissimilarity="precomputed"`.
 
 ![similarity-scatter](../../../public/go_python_plot/similarity_scatter.png)
 
@@ -424,7 +432,7 @@ dist_matrix = np.clip(dist_matrix, 0, None)
 
 mds = MDS(
     n_components=2,
-    dissimilarity="precomputed",
+    metric="precomputed",
     random_state=42,
     normalized_stress="auto",
 )
@@ -600,7 +608,7 @@ WONG_COLORS = [
     "#000000",
 ]
 
-df = pl.read_csv("example.csv")
+# Reuse the df from the similarity and clustering steps
 go_terms = df["term"].to_list()
 names = df["name"].to_list()
 scores = df["score"].to_list()

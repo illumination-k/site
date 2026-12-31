@@ -10,7 +10,7 @@ tags:
   - bioinformatics
   - python
 created_at: "2022-05-20T18:42:50+00:00"
-updated_at: "2026-03-25T00:00:00+00:00"
+updated_at: "2026-12-31T00:00:00+00:00"
 ---
 
 ## TL;DR
@@ -69,7 +69,7 @@ GO:0045764,1.9573492416484901,263,positive regulation of cellular amino acid met
 
 ## Import & 設定
 
-defaultでは以下の設定・ライブラリを利用している。
+defaultでは以下の設定・ライブラリを利用している（2026年12月に、このバージョンですべてのコードを動かして確認）。
 
 ```python
 import seaborn as sns
@@ -78,11 +78,11 @@ import matplotlib as mpl
 import polars as pl
 
 print(sns.__version__)
-# 0.11.2
+# 0.13.2
 print(pl.__version__)
-# 0.13.36
+# 2.2.0
 print(mpl.__version__)
-# 3.4.3
+# 3.11.2
 
 # seabornの設定。お好みで
 sns.set(style="darkgrid", palette="muted", color_codes=True)
@@ -119,7 +119,7 @@ ax = fig.add_subplot(gs[0:2, 0 : xgs - 2])
 # scoresをrgbaに変換
 cmap = plt.get_cmap("gnuplot")
 norm = mpl.colors.Normalize(vmin=0, vmax=10)
-scores = df.select("score").to_series().apply(lambda x: cmap(norm(x))).to_list()
+scores = [cmap(norm(x)) for x in df.select("score").to_series().to_list()]
 
 # barplot
 ax.barh(terms, sizes, color=scores)
@@ -297,20 +297,30 @@ pip install goatools scikit-learn squarify adjustText networkx
 
 まず、GO Term間のペアワイズなsemantic similarityを計算します。Wang法はグラフ構造のみを利用するため、アノテーションデータが不要で手軽に使えます。IC-based（Resnik, Lin）を使いたい場合は、別途アノテーションコーパスと`TermCounts`の準備が必要です。
 
+`goatools`には`goatools.semantic.semantic_similarity`という関数もありますが、これはGO Term間の最短経路の逆数を返すもので、Wang法ではありません。Wang法には`goatools.semsim.termwise.wang`の`SsWang`を使います。
+
+また、GOは定期的に更新されるため、古い解析結果には廃止されたtermが混ざります。サンプルデータでも、2026-12-28版では`GO:0006073`、`GO:0031331`、`GO:0097502`の3つが廃止されています。以降の図は、この3つを除いた23個で描いています。
+
 :::details[Code]
 
 ```python
 from goatools.obo_parser import GODag
-from goatools.semantic import semantic_similarity
+from goatools.semsim.termwise.wang import SsWang
 import numpy as np
 import polars as pl
 
 # go-basic.oboをダウンロードしておく
-# curl -L -o go-basic.obo "https://release.geneontology.org/2024-06-17/ontology/go-basic.obo"
-godag = GODag("go-basic.obo")
+# curl -L -o go-basic.obo "https://github.com/geneontology/go-ontology/releases/download/v2026-12-28/go-basic.obo"
+# part_ofなどの関係はデフォルトでは読み込まれないので、relationshipを指定する
+godag = GODag("go-basic.obo", optional_attrs={"relationship"})
 
 df = pl.read_csv("example.csv")
+# 廃止(obsolete)されたtermはgodagに入らないので、先に除いておく
+df = df.filter(pl.Series([t in godag for t in df["term"]]))
 go_terms = df.select("term").to_series().to_list()
+
+# Wang法（グラフベース）。原著と同じくis_aとpart_ofの関係を使う
+wang = SsWang(go_terms, godag, relationships={"part_of"})
 
 n = len(go_terms)
 sim_matrix = np.zeros((n, n))
@@ -320,33 +330,28 @@ for i in range(n):
         if i == j:
             sim_matrix[i][j] = 1.0
         else:
-            try:
-                # Wang法（グラフベース）でsimilarityを計算
-                sim = semantic_similarity(go_terms[i], go_terms[j], godag)
-                sim_matrix[i][j] = sim
-                sim_matrix[j][i] = sim
-            except KeyError:
-                # obsoleteなtermなどはスキップ
-                sim_matrix[i][j] = 0.0
-                sim_matrix[j][i] = 0.0
+            sim = wang.get_sim(go_terms[i], go_terms[j])
+            sim_matrix[i][j] = sim
+            sim_matrix[j][i] = sim
 ```
 
 :::
 
 ### クラスタリング
 
-Similarity matrixからクラスタを自動生成することもできます。サンプルデータにはすでにcluster列がありますが、実データではsimilarityに基づいてクラスタリングするのが一般的です。`scipy`の階層クラスタリングを利用します。
+Similarity matrixからクラスタを自動生成することもできます。サンプルデータにはすでにcluster列がありますが、実データではsimilarityに基づいてクラスタリングするのが一般的です。`scipy`の階層クラスタリングを利用します。`linkage`に正方行列をそのまま渡すと、距離行列ではなく座標とみなされてしまうので、`squareform`で変換してから渡します。
 
 :::details[Code]
 
 ```python
 from scipy.cluster.hierarchy import linkage, fcluster
+from scipy.spatial.distance import squareform
 
 # similarity → distanceに変換して階層クラスタリング
-Z = linkage(1 - sim_matrix, method="ward")
+Z = linkage(squareform(1 - sim_matrix, checks=False), method="average")
 
 # 閾値でクラスタを切り出す（閾値は適宜調整）
-clusters = fcluster(Z, t=0.7, criterion="distance")
+clusters = fcluster(Z, t=0.8, criterion="distance")
 df = df.with_columns(pl.Series("cluster", [f"C{c}" for c in clusters]))
 ```
 
@@ -392,7 +397,10 @@ g = sns.clustermap(
     linewidths=0.2,
     linecolor="white",
     cbar_kws={"label": "Wang similarity"},
-    method="average",
+    cbar_pos=(0.82, 0.08, 0.02, 0.15),
+    # クラスタリングと同じ樹形図を使う
+    row_linkage=Z,
+    col_linkage=Z,
 )
 
 g.ax_heatmap.tick_params(axis="x", labelsize=5, rotation=90)
@@ -405,7 +413,7 @@ plt.show()
 
 ### MDSによるScatter Plot
 
-Similarity matrixをMDS（Multi-Dimensional Scaling）で2次元に圧縮し、散布図として可視化します。Rの`rrvgo`のscatter plotに相当するものです。意味的に近いGO Termが近くに配置されるので、enrichmentの全体像を把握するのに便利です。
+Similarity matrixをMDS（Multi-Dimensional Scaling）で2次元に圧縮し、散布図として可視化します。Rの`rrvgo`のscatter plotに相当するものです。意味的に近いGO Termが近くに配置されるので、enrichmentの全体像を把握するのに便利です。`metric="precomputed"`はscikit-learn 1.8以降の書き方で、それより前のバージョンでは`dissimilarity="precomputed"`とします。
 
 ![similarity-scatter](../../../public/go_python_plot/similarity_scatter.png)
 
@@ -424,7 +432,7 @@ dist_matrix = np.clip(dist_matrix, 0, None)
 
 mds = MDS(
     n_components=2,
-    dissimilarity="precomputed",
+    metric="precomputed",
     random_state=42,
     normalized_stress="auto",
 )
@@ -600,7 +608,7 @@ WONG_COLORS = [
     "#000000",
 ]
 
-df = pl.read_csv("example.csv")
+# similarityの計算とクラスタリングで使ったdfをそのまま使う
 go_terms = df["term"].to_list()
 names = df["name"].to_list()
 scores = df["score"].to_list()
