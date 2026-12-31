@@ -84,6 +84,10 @@ const ISLANDS: Record<
     import("@/features/articles/components/Post/AgentApprovalDiagram").then(
       (m) => m.AgentApprovalDiagram,
     ),
+  "approval-metric-timeline": () =>
+    import("@/features/articles/components/Post/ApprovalMetricTimeline").then(
+      (m) => m.ApprovalMetricTimeline,
+    ),
   "attack-path-graph": () =>
     import("@/features/articles/components/Post/AttackPathGraph").then(
       (m) => m.AttackPathGraph,

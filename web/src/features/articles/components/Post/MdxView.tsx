@@ -8,6 +8,7 @@ import { runSync } from "@mdx-js/mdx";
 import * as runtime from "react/jsx-runtime";
 
 import { AgentApprovalDiagramIsland } from "./AgentApprovalDiagramIsland";
+import { ApprovalMetricTimelineIsland } from "./ApprovalMetricTimelineIsland";
 import { AttackPathGraphIsland } from "./AttackPathGraphIsland";
 import { CmpTreeIsland } from "./CmpTreeIsland";
 import { CodeBlock } from "./CodeBlock";
@@ -361,6 +362,9 @@ export default function MdView({ compiledMarkdown, lang = "ja" }: MdViewProps) {
           Me,
           AgentApprovalDiagram: () => (
             <AgentApprovalDiagramIsland lang={lang} />
+          ),
+          ApprovalMetricTimeline: () => (
+            <ApprovalMetricTimelineIsland lang={lang} />
           ),
           AttackPathGraph: () => <AttackPathGraphIsland lang={lang} />,
           CmpTree: () => <CmpTreeIsland lang={lang} />,
