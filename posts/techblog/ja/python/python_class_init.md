@@ -7,7 +7,7 @@ category: techblog
 tags:
   - python
 created_at: "2022-05-20T18:42:50+00:00"
-updated_at: "2026-03-25T00:00:00+00:00"
+updated_at: "2026-12-31T00:00:00+00:00"
 ---
 
 ## TL;DR
@@ -17,8 +17,8 @@ Pythonのクラス、色々ありすぎて難しいのでまとめます。ま�
 ## Classの生成
 
 - まず、`__new__`メソッドが呼ばれ、その後`__init__`メソッドが呼ばれる。
-- `__new__`メソッド内では、クラス変数の定義などが行われる。`__init__`メソッド内では、インスタンス変数が定義できる。
-- クラス変数は、**クラスから作成されたインスタンス全てが利用できる**変数で、インスタンス変数は**それぞれのインスタンスからのみ利用できる**変数。
+- `__new__`メソッドは、インスタンスを作って返す。`__init__`メソッドは、`__new__`が返したインスタンスを`self`として受け取り、インスタンス変数を定義して初期化する。
+- クラス変数は、クラス本体（`class`文の直下）で定義する。**クラスから作成されたインスタンス全てが利用できる**変数で、インスタンス変数は**それぞれのインスタンスからのみ利用できる**変数。
 - クラス変数はインスタンスが生成されていなくても使えて、クラス変数を利用するメソッドには`@classmethod`のデコレータを付けて明示する。
 - 生成されたインスタンスは`self`、クラスそのものは`cls`と慣用的に命名される。
 
@@ -30,12 +30,14 @@ class Name:
     class_name = None  # クラス変数
 
     def __new__(cls, name):
-        print("new:", str(id(cls)))
-        return super().__new__(cls)
+        instance = super().__new__(cls)
+        print("==new==")
+        print("class:", id(cls), "instance:", id(instance))
+        return instance
 
     def __init__(self, name):
         print("==init==")
-        print("id:", str(id(self)), "name:", name)
+        print("self:", id(self), "name:", name)
         self.name = name  # インスタンス変数
 
     @classmethod
@@ -51,7 +53,7 @@ class Name:
         print("hi!")
 ```
 
-のようにクラスを定義します。`@staticmethod`はクラス変数にも生成されたインスタンス(`cls`, `self`を引数に取らない)メソッドのデコレータで、このメソッドもインスタンスが生成されてなくても使えます。
+のようにクラスを定義します。`@staticmethod`は、`cls`も`self`も引数に取らないメソッドのデコレータです。クラス変数にもインスタンス変数にもアクセスしない処理に使います。このメソッドも、インスタンスが生成されてなくても使えます。
 
 以下の様に、`@classmethod`や`@staticmethod`で定義されている部分については、インスタンスを生成しなくても使えていることがわかります。
 
@@ -72,16 +74,17 @@ Name.print_hi()
 john = Name("John")
 mike = Name("mike")
 
-# new: 25652888
+# ==new==
+# class: 385488496 instance: 139656518545632
 # ==init==
-# id: 140347266309760 name: John
-
-# new: 25652888
+# self: 139656518545632 name: John
+# ==new==
+# class: 385488496 instance: 139656515023120
 # ==init==
-# id: 140347266309816 name: mike
+# self: 139656515023120 name: mike
 ```
 
-インスタンスが生成された後のIDを見ると、`__new__`で生成されているIDは同じでクラス自身が生成されています。また、`__init__`で生成されているIDは異なっていて、違うインスタンスが生成されていることがわかります。
+`__new__`が作った`instance`のIDと`__init__`が受け取る`self`のIDが一致しているので、インスタンスを作っているのは`__new__`で、`__init__`はそれを初期化しているだけだとわかります。`instance`のIDは`John`と`mike`で異なるので、呼び出すたびに別のインスタンスが作られています。一方で`cls`のIDは毎回同じです。`cls`は`class`文の実行時に作られた`Name`クラスそのもので、`__new__`のたびにクラスが作られるわけではありません。
 
 さらに、クラス変数を変更した場合の挙動を確認します。
 
@@ -161,9 +164,9 @@ type(A)
 # <class 'type'>
 ```
 
-つまり、通常のクラス生成は`__new__`内で`type`のインスタンス化が行われていた、ということです。ここで重要なのは、`type`は`class`です(参考: [組み込み関数](https://docs.python.org/ja/3/library/functions.html#type))。この辺りの関係性は[Pythonのオブジェクトとクラスのビジュアルガイド – 全てがオブジェクトであるということ](https://postd.cc/pythons-objects-and-classes-a-visual-guide/)などが参考になります。
+つまり、`class`文は、クラス本体を実行したあとに`type(name, bases, dict)`を呼び出してクラスを作っている、ということです（参考: [3.3.3. クラス生成をカスタマイズする](https://docs.python.org/ja/3/reference/datamodel.html#customizing-class-creation)）。クラスは`type`のインスタンスです。ここで重要なのは、`type`自体も`class`であることです(参考: [組み込み関数](https://docs.python.org/ja/3/library/functions.html#type))。この辺りの関係性は[Pythonのオブジェクトとクラスのビジュアルガイド – 全てがオブジェクトであるということ](https://postd.cc/pythons-objects-and-classes-a-visual-guide/)などが参考になります。
 
-なので、`type`を継承したクラスを使って`__new__`内でそのクラスを呼び出せば、クラスの生成を動的にカスタマイズできます。この概念がメタクラスです。
+なので、`type`を継承したクラスを作って`class`文の`metaclass=`に指定すれば、`type`の代わりにそのクラスが呼び出されます。これでクラスの生成をカスタマイズできます。この概念がメタクラスです。
 
 ## メタクラスの実例
 
