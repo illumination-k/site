@@ -13,24 +13,24 @@ tags:
   - python
   - typescript
 created_at: 2026-03-23
-updated_at: 2026-03-23
+updated_at: 2026-12-31
 ---
 
 ## TL;DR
 
 - Mutation testing injects small mutations (mutants) into code and verifies whether tests can detect them. It quantifies "test quality," something code coverage alone cannot measure
 - Recommended tools per language: Python -> mutmut, TypeScript -> StrykerJS, Rust -> cargo-mutants, Go -> Gremlins
-- All tools support diff-based execution reduction (or have workarounds). Diff-based execution is practically essential when integrating into CI
+- All tools support diff-based execution reduction. Diff-based execution is practically essential when integrating into CI
 - The strength of a language's type system directly affects mutation testing efficiency. In languages with strong type systems like Rust, invalid mutants are automatically eliminated by type checking, reducing execution time
 
 ## Tool Overview: Diff-Based and Parallel Execution Support
 
-| Tool                                 | Language   | Diff-Based Execution                                                     | Parallel Execution  |
-| ------------------------------------ | ---------- | ------------------------------------------------------------------------ | ------------------- |
-| :gh-meta[boxed/mutmut]               | Python     | Yes: built-in incremental + target specification via `--paths-to-mutate` | No: sequential only |
-| :gh-meta[stryker-mutator/stryker-js] | TypeScript | Yes: JSON diff management via `--incremental`                            | Yes                 |
-| :gh-meta[sourcefrog/cargo-mutants]   | Rust       | Yes: diff file specification via `--in-diff`                             | Yes: `-j` flag      |
-| :gh-meta[go-gremlins/gremlins]       | Go         | Partial: workaround by combining with git diff                           | Yes                 |
+| Tool                                 | Language   | Diff-Based Execution                                            | Parallel Execution         |
+| ------------------------------------ | ---------- | --------------------------------------------------------------- | -------------------------- |
+| :gh-meta[boxed/mutmut]               | Python     | Yes: built-in incremental + target specification by module name | Yes: `--max-children` flag |
+| :gh-meta[stryker-mutator/stryker-js] | TypeScript | Yes: JSON diff management via `--incremental`                   | Yes                        |
+| :gh-meta[sourcefrog/cargo-mutants]   | Rust       | Yes: diff file specification via `--in-diff`                    | Yes: `-j` flag             |
+| :gh-meta[go-gremlins/gremlins]       | Go         | Yes: base branch or commit via `--diff`                         | Yes                        |
 
 ## What Is Mutation Testing?
 
@@ -75,8 +75,8 @@ Configure it in `pyproject.toml`.
 
 ```toml title=pyproject.toml
 [tool.mutmut]
-paths_to_mutate = "src/"
-tests_dir = "tests/"
+source_paths = ["src/"]
+pytest_add_cli_args_test_selection = ["tests/"]
 ```
 
 Here is an example of the target code and tests.
@@ -90,7 +90,7 @@ def divide(a: float, b: float) -> float:
 
 ```python title=tests/test_calculator.py
 import pytest
-from src.calculator import divide
+from calculator import divide
 
 
 def test_divide_normal():
@@ -102,10 +102,12 @@ def test_divide_by_zero():
         divide(10, 0)
 ```
 
-Run mutation testing.
+Do not include `src.` in the import. mutmut rejects module names that start with `src.` and the run fails.
+
+Run mutation testing. Without arguments it targets everything, and you can narrow the target with a wildcard such as `"calculator*"` (confirmed with mutmut 3.10.0).
 
 ```bash
-mutmut run --paths-to-mutate src/calculator.py
+mutmut run "calculator*"
 ```
 
 Check the results.
@@ -124,14 +126,14 @@ For example, if a mutant that changed `b == 0` to `b == 1` survived, it indicate
 
 ### Test Framework Integration
 
-mutmut uses `pytest` by default. To use `unittest` or another runner, specify it in the `runner` configuration.
+mutmut uses `pytest` to run tests. To pass extra arguments to `pytest`, use the `pytest_add_cli_args` setting.
 
 When integrating with `pytest`, optimization using coverage information is available. Setting `mutate_only_covered_lines` to `true` limits mutations to lines covered by tests.
 
 ```toml title=pyproject.toml
 [tool.mutmut]
-paths_to_mutate = "src/"
-tests_dir = "tests/"
+source_paths = ["src/"]
+pytest_add_cli_args_test_selection = ["tests/"]
 mutate_only_covered_lines = true
 ```
 
@@ -145,11 +147,13 @@ mutmut has built-in support for incremental execution.
 - Only functions in modified source code are retested
 - When the test suite changes, only survived mutants are retested
 
-For CI usage, you can pass files obtained from git diff to `--paths-to-mutate` to target only changed files.
+For CI usage, you can convert the changed files obtained from git diff to module names and pass them to target only changed files.
 
 ```bash
-# Target only modified Python files
-git diff --name-only origin/main -- '*.py' | xargs -I {} mutmut run --paths-to-mutate {}
+# Target only modified Python files (src/pkg/util.py -> pkg.util.*)
+git diff --name-only origin/main -- 'src/*.py' \
+  | sed -e 's|^src/||' -e 's|\.py$||' -e 's|/|.|g' -e 's|$|.*|' \
+  | xargs -r mutmut run
 ```
 
 ## TypeScript: StrykerJS
@@ -168,7 +172,7 @@ Create the configuration file.
 
 ```json title=stryker.config.json
 {
-  "$schema": "https://raw.githubusercontent.com/stryker-mutator/stryker/master/packages/core/schema/stryker-schema.json",
+  "$schema": "./node_modules/@stryker-mutator/core/schema/stryker-schema.json",
   "testRunner": "vitest",
   "checkers": ["typescript"],
   "tsconfigFile": "tsconfig.json",
@@ -259,9 +263,9 @@ npx stryker run --incremental --force --mutate src/calculator.ts
 
 The precision of test change detection in incremental mode varies by runner.
 
-- Jest/Mocha/Cucumber can track exact test positions and re-run only the changed tests
-- Vitest detects changes at the test file level; if there are changes within a file, all tests in it are re-run
-- Karma only tracks test names, detecting only additions and deletions
+- Jest/Vitest/Cucumber can track exact test positions and re-run only the changed tests
+- Mocha/Tap detect changes at the test file level; if there are changes within a file, all tests in it are re-run
+- Jasmine/Karma only track test names, detecting only additions and deletions
 
 ## Rust: cargo-mutants
 
@@ -419,14 +423,11 @@ A notable feature of Gremlins is that it pre-collects coverage information and o
 
 ### Diff-Based Execution Reduction
 
-Gremlins does not currently have a built-in incremental mode like StrykerJS or an `--in-diff` option like cargo-mutants.
-
-Using the `--exclude-files` flag added in v0.6.0 combined with git diff provides a workaround.
+Gremlins takes a base branch or commit with the `--diff` option and runs only the mutants in the changed code. Mutants outside the diff are reported as Skipped.
 
 ```bash
-# Target only directories containing changed Go files
-CHANGED_DIRS=$(git diff --name-only origin/main -- '*.go' | xargs -I {} dirname {} | sort -u | sed 's|$|/...|')
-gremlins unleash $CHANGED_DIRS
+# Test only the diff from origin/main
+gremlins unleash --diff origin/main
 ```
 
 go-mutesting allows flexible target specification via arguments, supporting execution at the file, directory, and package level.
@@ -453,7 +454,7 @@ go-mutesting allows flexible target specification via arguments, supporting exec
 
 ## In Practice: Introducing StrykerJS to This Blog
 
-I introduced StrykerJS to this blog (illumination-k.dev) itself and built a system to track quality metrics per PR. Here are the current numbers and configuration.
+I introduced StrykerJS to this blog (illumination-k.dev) itself and built a system to track quality metrics per PR. Here are the numbers and configuration as of March 2026.
 
 ### Configuration
 
@@ -465,7 +466,7 @@ This site is a pnpm + Turbo monorepo, and mutation testing targets the following
 
 The web package (Next.js frontend) is primarily UI components and is excluded from mutation testing; only vitest coverage is measured.
 
-### Current Metrics
+### Metrics (as of March 2026)
 
 | Metric          | Value      |
 | --------------- | ---------- |
@@ -511,7 +512,7 @@ The following workflow was configured in GitHub Actions:
 
 Mutation testing is a technique for "testing the quality of your tests," and tools exist for all four languages. Tool maturity varies, with StrykerJS (TypeScript) and mutmut (Python) having the most complete ecosystems. cargo-mutants (Rust) has strong affinity with Rust's type system and offers the convenience of zero-configuration startup. Gremlins for Go is still in the 0.x series but provides practical features like coverage-based filtering.
 
-For CI integration, diff-based execution (StrykerJS's `--incremental`, cargo-mutants' `--in-diff`, mutmut's `--paths-to-mutate`) is practically essential. Full runs should be limited to periodic execution on the main branch, while PRs should target only changed code: this is the practical approach.
+For CI integration, diff-based execution (StrykerJS's `--incremental`, cargo-mutants' `--in-diff`, Gremlins' `--diff`, mutmut's module targets) is practically essential. Full runs should be limited to periodic execution on the main branch, while PRs should target only changed code: this is the practical approach.
 
 ## References
 

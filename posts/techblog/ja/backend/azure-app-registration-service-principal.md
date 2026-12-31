@@ -11,7 +11,7 @@ tags:
   - authentication
   - oauth
 created_at: 2026-05-18
-updated_at: 2026-05-18
+updated_at: 2026-12-31
 ---
 
 Azureでアプリケーションに認証を組み込もうとすると、最初に「アプリの登録（App Registration）」に行き当たります。本記事は、App Registrationを主軸に、サービスプリンシパルやエンタープライズアプリケーション、Entra IDがそれぞれ何を指し、どう関係しているのかを整理する記事です。Azureの認証まわりの用語に振り回されている開発者を読者に想定しています。
@@ -171,8 +171,10 @@ App Registrationの各設定が認証のどこに影響するのかを見てい�
 az CLIでクライアントシークレットを追加するには次のようにします。
 
 ```bash
-az ad app credential reset --id "$APP_ID"
+az ad app credential reset --id "$APP_ID" --append
 ```
+
+`--append`は必ず付けてください。付けないと、登録済みのシークレットと証明書がすべて消えてから新しいシークレットが作られます。稼働中のアプリで実行すると、既存のクレデンシャルを使っている側の認証が止まります。
 
 ### リダイレクト URI とプラットフォーム
 

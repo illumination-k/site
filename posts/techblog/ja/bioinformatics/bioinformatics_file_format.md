@@ -7,7 +7,7 @@ category: techblog
 tags:
   - bioinformatics
 created_at: "2022-05-20T18:42:50+00:00"
-updated_at: "2026-04-11T00:00:00+00:00"
+updated_at: "2026-12-31T00:00:00+00:00"
 ---
 
 ## TL;DR
@@ -268,8 +268,8 @@ bedtools bamtobed -i input.bam > output.bed
 bedtoolsの[genomecov](https://bedtools.readthedocs.io/en/latest/content/tools/genomecov.html)かdeeptoolsの[bamCoverage](https://deeptools.readthedocs.io/en/develop/content/tools/bamCoverage.html)で変換できます。
 
 ```bash
-# bedtools genomecov
-bedtools genomecov -i input.bam -bg > output.bedgraph
+# bedtools genomecov (座標ソート済みのBAMを-ibamで渡す)
+bedtools genomecov -ibam input.sorted.bam -bg > output.bedgraph
 
 # deeptools bamCoverage
 bamCoverage -b input.bam -o output.bedgraph -of bedgraph
@@ -474,11 +474,11 @@ GWASやpopulation geneticsで標準的に使われる、[PLINK](https://www.cog-
 
 関連ツール:
 
-| tool name                                                    | description                                                             |
-| ------------------------------------------------------------ | ----------------------------------------------------------------------- |
-| [PLINK 1.9 / 2.0](https://www.cog-genomics.org/plink/)       | 本体。フィルタリング、association study、LD計算など何でもできる         |
-| [BCFtools](http://samtools.github.io/bcftools/bcftools.html) | `bcftools +plink2vcf` などのプラグインで相互変換可能                    |
-| [Hail](https://hail.is/)                                     | Python/Spark上で大規模ゲノムデータを扱う。PLINK形式の読み書きをサポート |
+| tool name                                                    | description                                                                                       |
+| ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------- |
+| [PLINK 1.9 / 2.0](https://www.cog-genomics.org/plink/)       | 本体。フィルタリング、association study、LD計算など何でもできる                                   |
+| [BCFtools](http://samtools.github.io/bcftools/bcftools.html) | VCF側の加工に使う。PLINK形式からVCFへの変換は`plink2 --bfile in --export vcf bgz --out out`で行う |
+| [Hail](https://hail.is/)                                     | Python/Spark上で大規模ゲノムデータを扱う。PLINK形式の読み書きをサポート                           |
 
 ### h5ad (AnnData) / mtx (Matrix Market)
 
