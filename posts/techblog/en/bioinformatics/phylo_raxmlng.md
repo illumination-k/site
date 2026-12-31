@@ -1,14 +1,14 @@
 ---
 uuid: be2a3bba-070f-48fc-bcf2-38331e6a633a
-title: Phylogenetic Analysis Using Maximum Likelihood with MUSCLE + trimAl + RAxML-ng-mpi
-description: Protein-based phylogenetic analysis is a well-known and important method for studying gene function and evolution. In this post, we create a multiple alignment using MUSCLE, remove non-conserved regions with trimAl, and then perform phylogenetic analysis using the maximum likelihood method with RAxML.
+title: Maximum Likelihood Phylogenetic Analysis with MUSCLE, trimAl, RAxML-ng
+description: "Build a protein phylogenetic tree by maximum likelihood: align sequences with MUSCLE, trim non-conserved regions with trimAl, and infer the tree with RAxML-ng."
 lang: en
 category: techblog
 tags:
   - bioinformatics
   - phylogeny
 created_at: "2022-05-20T18:42:50+00:00"
-updated_at: "2022-05-20T18:42:50+00:00"
+updated_at: "2026-12-31T00:00:00+00:00"
 ---
 
 ## TL;DR
@@ -25,13 +25,17 @@ Common methods for constructing phylogenetic trees include maximum parsimony, di
 
 ### 1. Multiple Alignment by MUSCLE
 
-Download the binary from the [official website](https://drive5.com/muscle/downloads.htm) and use it. Since the default settings reportedly provide the best accuracy ([reference](https://drive5.com/muscle/manual/accurate.html)), we created the alignment with default parameters. The `.afa` extension stands for "alignment FASTA" and was adopted because it is used on the MUSCLE website.
+Download the binary from the [official releases page](https://github.com/rcedgar/muscle/releases) and use it. Since the default settings reportedly provide the best accuracy ([reference](https://github.com/rcedgar/muscle#readme)), we created the alignment with default parameters. The `.afa` extension stands for "alignment FASTA" and was adopted because it is used on the MUSCLE website.
 
-`muscle -in seqs.fa -out seqs.afa`
+```bash
+muscle -align seqs.fa -output seqs.afa
+```
+
+This is the v5 syntax. The `-in` and `-out` options from v3 no longer work (v5.3 stops with `Unknown option in`). If you have too many sequences for `-align`, replace it with `-super5`, the algorithm intended for large datasets.
 
 ### 2. Removal of Non-conserved Sequences (trimAl)
 
-Clone from [GitHub](https://github.com/scapella/trimal) and build with make.
+Clone from [GitHub](https://github.com/inab/trimal) and build with make.
 A Dockerfile was created as follows:
 
 ```docker
@@ -46,7 +50,7 @@ RUN apt-get update && \
 
 WORKDIR /workspace
 
-RUN git clone https://github.com/scapella/trimal.git
+RUN git clone https://github.com/inab/trimal.git
 
 WORKDIR /workspace/trimal/source
 
@@ -57,17 +61,17 @@ WORKDIR /local_volume
 ENV PATH=/workspace/trimal/source:$PATH
 ```
 
-According to the [manual](http://trimal.cgenomics.org/use_of_the_command_line_trimal_v1.2), using `trimal -in seqs.afa -out seqs_trim.afa -automated1` is recommended for maximum likelihood analysis.
+According to the [manual](https://trimal.readthedocs.io/en/latest/usage.html), using `trimal -in seqs.afa -out seqs_trim.afa -automated1` is recommended for maximum likelihood analysis.
 
 ### 3. Phylogenetic Analysis with RAxML-ng
 
-A newer version of RAxML called RAxML-ng has been recently released, so we used it. The Dockerfile was created as follows. Since we wanted to use MPI, we downloaded and used raxml-ng-mpi. It can be found around the README on [GitHub](https://github.com/amkozlov/raxml-ng).
+A newer version of RAxML called RAxML-ng has been recently released, so we used it. The Dockerfile is as follows. It uses the prebuilt binary from the releases on [GitHub](https://github.com/amkozlov/raxml-ng) (the latest version as of December 2026 is 2.0.4).
 
 ```docker
 FROM debian
 
 RUN apt-get update && \
-    apt-get install -y wget unzip build-essential pkg-config make gcc cmake openmpi-doc openmpi-bin libopenmpi-dev && \
+    apt-get install -y ca-certificates wget unzip && \
     apt-get -qq -y autoremove && \
     apt-get autoclean && \
     rm -rf /var/lib/apt/lists/* /var/log/dpkg.log && \
@@ -75,27 +79,29 @@ RUN apt-get update && \
 
 WORKDIR /workspace
 
-RUN wget https://github.com/amkozlov/raxml-ng/releases/download/0.9.0/raxml-ng_v0.9.0_linux_x86_64_MPI.zip && \
-    unzip raxml-ng_v0.9.0_linux_x86_64_MPI.zip
+RUN wget https://github.com/amkozlov/raxml-ng/releases/download/2.0.4/raxml-ng_v2.0.4_linux_x86_64.zip && \
+    unzip raxml-ng_v2.0.4_linux_x86_64.zip
 
-RUN bash install.sh
-
-ENV PATH=/workspace/bin:$PATH
+ENV PATH=/workspace:$PATH
 
 RUN mkdir -p /local_volume
 WORKDIR /local_volume
 ```
 
-`raxml-ng-mpi --msa seqs_trim.afa --all --model LG+G+I --bs-trees 100 --threads 8`
+This post originally used the MPI binary (0.9.0), but the 2.0.4 release has no MPI binary for Linux. On a single machine, the regular build also runs in parallel with `--threads`. To run across multiple nodes, build it with `cmake -DUSE_MPI=ON ..` as described in the README.
+
+```bash
+raxml-ng --msa seqs_trim.afa --all --model LG+G+I --bs-trees 100 --threads 8
+```
 
 - --msa: alignment file
 - --all: ML search + bootstrapping
-- --model: there are many options in the manual, but LG was chosen for this analysis.
+- --model: there are many options in the manual, but LG was chosen for this analysis. Since 2.0, `--model AA` selects a model that fits the data automatically.
   - +G (discrete GAMMA with 4 categories, mean category rates, ML estimate of alpha)
   - +I (ML estimate)
 - --bs-trees: number of bootstrap replicates
 
-The best tree with bootstrap support values is saved in the file with the `.support` extension (in this case, `seqs_trim.afa.support`).
+The best tree with bootstrap support values is saved in the file with the `.support` extension (in this case, `seqs_trim.afa.raxml.support`).
 
 ## Reference
 

@@ -8,7 +8,7 @@ category: "techblog"
 lang: ja
 tags: ["bioinformatics"]
 created_at: 2024-09-28
-updated_at: 2024-09-28
+updated_at: 2026-12-31
 ---
 
 ## TL;DR
@@ -29,7 +29,7 @@ uniprotのid mappingはAPIにも対応しているので、Python等から実行
 curl https://rest.uniprot.org/configure/idmapping/fields
 ```
 
-基本的にはそれぞれのgroupがあって、その中にどういうデータベースが存在して、名前が何なのか、というのが記述されています。listを表示するとだいたい以下のような感じです。
+基本的にはそれぞれのgroupがあって、その中にどういうデータベースが存在して、名前が何なのか、というのが記述されています。listを表示するとだいたい以下のような感じです（2024年9月の結果です。groupの構成はUniProtのリリースで変わるので、最新のものは実行して確認してください）。
 
 ```bash
 curl https://rest.uniprot.org/configure/idmapping/fields | jq '.groups[].groupName'
@@ -223,6 +223,7 @@ x-uniprot-release-date: 24-July-2024
 3. 結果を確認する
 
 `location: https://rest.uniprot.org/idmapping/uniref/results/6387ece4eb3305097b61ffb3601c18f4b7d92242`みたいなのが出てきます。これを叩くと結果が確認できます。
+ただし、このURLが返すのは1ページ分で、デフォルトでは25件までです。全件を取る方法は次のScriptで扱います。
 結果は長いので畳んでいます。
 
 :::details[結果]
@@ -495,10 +496,12 @@ x-uniprot-release-date: 24-July-2024
 ### 適当にScript化する
 
 jobIdをjqで取得し、それがredirectされるまでstatusを確認します。
-redirectできることがわかればredirectするようにcurlしmす。
+redirect先は結果の1ページ目（デフォルトで25件）なので、そのまま`curl -L`で追いかけると26件目以降が黙って欠けます。
+そこで、redirect先のURLを全件ダウンロード用のstreamエンドポイントに書き換えてから取得します。
 
 ```bash title=uniprot-id-mapping.sh
 #!/bin/bash
+set -euo pipefail
 
 from=$1
 to=$2
@@ -506,25 +509,40 @@ ids=$3
 
 # submit job
 jobId=$(curl --request POST 'https://rest.uniprot.org/idmapping/run' --form "ids=${ids}" --form "from=${from}" --form "to=${to}" | jq .jobId -r)
-echo "jobId: $jobId"
+echo "jobId: $jobId" >&2
 
 # redirect responseが帰ってくるまでpollingする
 
 pollingUrl=https://rest.uniprot.org/idmapping/status/$jobId
-echo "pollingUrl: $pollingUrl"
+echo "pollingUrl: $pollingUrl" >&2
 
-for i in $(seq 5); do
-    responseCode=$(curl -s -o /dev/null -w "%{http_code}" $pollingUrl)
-    echo "trial ${i}: $responseCode"
-    if [ $responseCode -eq 303 ]; then
+resultUrl=""
+for i in $(seq 100); do
+    read -r responseCode resultUrl < <(curl -s -o /dev/null -w "%{http_code} %{redirect_url}\n" "$pollingUrl")
+    echo "trial ${i}: $responseCode" >&2
+    if [ "$responseCode" -eq 303 ]; then
         break
     fi
     sleep 3
 done
 
+if [ -z "$resultUrl" ]; then
+    echo "job did not finish: $jobId" >&2
+    exit 1
+fi
+
+# 1ページ分ではなく全件を返すstreamエンドポイントに書き換える
+#   /idmapping/results/{jobId}        -> /idmapping/stream/{jobId}
+#   /idmapping/uniref/results/{jobId} -> /idmapping/uniref/results/stream/{jobId}
+
+case "$resultUrl" in
+    */idmapping/results/*) streamUrl=${resultUrl/\/results\//\/stream\/} ;;
+    *) streamUrl=${resultUrl/\/results\//\/results\/stream\/} ;;
+esac
+
 # output result
 
-curl -L "https://rest.uniprot.org/idmapping/status/${jobId}/"
+curl -sS --fail "$streamUrl"
 ```
 
 例えばuniprotをensemblに変えたければ以下のように変換可能です。
@@ -542,6 +560,10 @@ pollingUrl: https://rest.uniprot.org/idmapping/status/14e388f2fc341e38b8c7b164d5
 trial 1: 303
 {"results":[{"from":"P21802","to":"ENSG00000066468.24"}],"failedIds":["P12345"]}
 ```
+
+進捗は標準エラー出力に出しているので、結果のJSONだけをファイルに保存したり`jq`に渡したりできます。
+
+1回のジョブで投げられるIDは100,000件までで、変換後のIDが500,000件を超えるとエラーになります。大きなリストは、重複を除いたうえで分割して投げるのが無難です（[公式のAPI Docs](https://www.uniprot.org/help/id_mapping_prog)）。
 
 ## その他
 
