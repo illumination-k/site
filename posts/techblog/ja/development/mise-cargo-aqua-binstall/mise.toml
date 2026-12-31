@@ -12,3 +12,7 @@ depends = ["aqua:cargo-bins/cargo-binstall"]
 [tools."cargo:tokei"]
 version = "latest"
 depends = ["aqua:cargo-bins/cargo-binstall"]
+
+[settings]
+# mise 2026.7.6+ skips QuickInstall (third-party builds) by default.
+cargo.binstall_quickinstall = true
