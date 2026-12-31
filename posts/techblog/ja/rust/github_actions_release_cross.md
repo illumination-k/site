@@ -8,7 +8,7 @@ tags:
   - rust
   - github-actions
 created_at: "2022-05-20T18:42:50+00:00"
-updated_at: "2022-05-20T18:42:50+00:00"
+updated_at: "2026-12-31T00:00:00+00:00"
 ---
 
 ## TL;DR
@@ -19,21 +19,19 @@ rustの用途として、コマンドラインツールを作成することが�
 
 ## cross build
 
-dockerを使ってcross buildしてくれる[cross](https://github.com/rust-embedded/cross)というパッケージを使う。rustのGithub Actionsの[actions-rs/cargo](https://github.com/actions-rs/cargo)を使うと簡単にGithub Actionsでcross buildを行うことができる。
+dockerを使ってcross buildしてくれる[cross](https://github.com/cross-rs/cross)というパッケージを使う。
 
-使い方は非常に簡単で、`actions-rs/cargo@v1`を使う際に`with`の中で`use-cross`を`true`にするだけでcrossを利用できる。
+以前は[actions-rs/cargo](https://github.com/actions-rs/cargo)の`use-cross`を使う方法を紹介していたが、[actions-rsは2023年10月にorganizationごとアーカイブされている](https://github.com/actions-rs)。今は[dtolnay/rust-toolchain](https://github.com/dtolnay/rust-toolchain)でtoolchainを入れて、`cross`を直接実行するのがよい。使い方は`cargo`とほぼ同じで、`cargo build`を`cross build`に置き換えればいい。
 
 ```yaml
-- uses: actions-rs/cargo@v1
-  with:
-    use-cross: true
-    command: build
-    args: --target armv7-unknown-linux-gnueabihf
+- uses: dtolnay/rust-toolchain@stable
+- run: cargo install cross --git https://github.com/cross-rs/cross
+- run: cross build --target armv7-unknown-linux-gnueabihf
 ```
 
 ## release and upload
 
-releaseを作ったり、uploadしたりするアクションはあるが、バイナリをartifactにアップロードして...みたいな感じで結構長くなるので、[Upload files to a GitHub release](https://github.com/marketplace/actions/upload-files-to-a-github-release)を使う。公式サンプルは以下のような感じで、非常に簡単にrelease作成とバイナリアップロードができる。
+releaseを作ったり、uploadしたりするアクションはあるが、バイナリをartifactにアップロードして...みたいな感じで結構長くなるので、[Upload files to a GitHub release](https://github.com/marketplace/actions/upload-files-to-a-github-release)を使う。公式サンプルは以下のような感じで、非常に簡単にrelease作成とバイナリアップロードができる。releaseへの書き込みが必要なので、`permissions`で`contents: write`を付けておく。
 
 ```yml title=simple_example.yml
 name: Publish
@@ -43,13 +41,16 @@ on:
     tags:
       - "*"
 
+permissions:
+  contents: write
+
 jobs:
   build:
     name: Publish binaries
     runs-on: ubuntu-latest
 
     steps:
-      - uses: actions/checkout@v2
+      - uses: actions/checkout@v7
       - name: Build
         run: cargo build --release
       - name: Upload binaries to release
@@ -67,7 +68,7 @@ jobs:
 
 最終的にクロスビルドとrelease and uploadをあわせたymlはこちら。matrixを使って複数のプラットフォームでのビルドをしている。muslを指定しないと古いCentOSでは動かないという致命的な問題があるのでmuslとgnuを両方指定している。普通はWindowsとか入れとくといいと思う。
 
-Windowsを入れる場合は、ubuntu上で普通にビルドできる。ただ出力ファイルに`.exe`が必要なのでそこだけ注意すればいい。
+Windowsを入れる場合は、ubuntu上で普通にビルドできる。ただ出力ファイルに`.exe`が必要なのでそこだけ注意すればいい。macOS向けは`cross`のイメージが配布されていないので、macOSのrunnerで普通に`cargo build`する。
 
 ```yml title=Release.yml
 name: Release
@@ -76,6 +77,9 @@ on:
   push:
     tags:
       - "*"
+
+permissions:
+  contents: write
 
 jobs:
   build:
@@ -104,23 +108,25 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v2
+        uses: actions/checkout@v7
 
       - name: Install stable toolchain
-        uses: actions-rs/toolchain@v1
+        uses: dtolnay/rust-toolchain@stable
         with:
-          toolchain: stable
-          override: true
+          targets: ${{ matrix.target }}
 
-      - name: Cross build with all features
-        uses: actions-rs/cargo@v1
-        with:
-          use-cross: true
-          command: build
-          args: --release --target ${{ matrix.target }} --all-features --verbose
+      - name: Cross build with all features (Linux, Windows)
+        if: runner.os == 'Linux'
+        run: |
+          cargo install cross --git https://github.com/cross-rs/cross
+          cross build --release --target ${{ matrix.target }} --all-features --verbose
+
+      - name: Build with all features (macOS)
+        if: runner.os == 'macOS'
+        run: cargo build --release --target ${{ matrix.target }} --all-features --verbose
 
       - name: Upload binaries to release
-        uses: svenstaro/upload-release-action@2.1.1
+        uses: svenstaro/upload-release-action@v2
         with:
           repo_token: ${{ secrets.GITHUB_TOKEN }}
           file: target/${{ matrix.target }}/release/${{ matrix.artifact_name }}

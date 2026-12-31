@@ -7,7 +7,7 @@ category: techblog
 tags:
   - bash
 created_at: "2022-05-20T18:42:50+00:00"
-updated_at: "2022-05-20T18:42:50+00:00"
+updated_at: "2026-12-31T00:00:00+00:00"
 ---
 
 ## TL;DR
@@ -19,8 +19,8 @@ A collection of useful bash commands.
 ### Outputting long text
 
 ```bash
-cat EOF<<
-long sentense!
+cat <<EOF
+long sentence!
 EOF
 ```
 
@@ -101,7 +101,7 @@ files=$(ls *.csv)
 files=$(find . -type f -name '*.csv')
 
 # Files excluding a specific extension
-files=$(ls | grep -v *.csv)
+files=$(ls | grep -v '\.csv$')
 
 # Get directories only (note: trailing / is included)
 d=$(ls -d */)
@@ -111,7 +111,7 @@ d=$(ls -d */ | sed 's/\/$//')
 d=$(find . -type d)
 
 # Get the basename of all ls output
-d=$(ls | awk -F / 'print $NF')
+d=$(ls | awk -F / '{print $NF}')
 ```
 
 ## Manipulating file names
@@ -178,7 +178,7 @@ echo $ext
 
 # last
 tmp=${sample_name%%.*}
-last=${sample_name##*-}
+last=${tmp##*-}
 # cut requires knowing the field number
 last=$(echo ${sample_name%%.*} | cut -f 3 -d -)
 
@@ -223,7 +223,7 @@ if [[ -v foo ]]; then
 fi
 
 if [[ ! -v who ]]; then
-    echo "who is not defined
+    echo "who is not defined"
 fi
 ```
 
@@ -252,7 +252,7 @@ alias vdocker='docker run --rm -it -v $(pwd):$(pwd)'
 # or
 
 function vdocker {
-    docker run --rm -it -v $(pwd):$(pwd) $@
+    docker run --rm -it -v "$(pwd):$(pwd)" "$@"
 }
 ```
 

@@ -13,24 +13,24 @@ tags:
   - python
   - typescript
 created_at: 2026-03-23
-updated_at: 2026-03-23
+updated_at: 2026-12-31
 ---
 
 ## TL;DR
 
 - Mutation testingはコードに小さな変異（mutant）を注入し、テストがそれを検出できるかを検証する手法。コードカバレッジでは測れない「テストの質」を定量化できる
 - 各言語の推奨ツール: Python → mutmut, TypeScript → StrykerJS, Rust → cargo-mutants, Go → Gremlins
-- すべてのツールが差分ベースの実行量の削減に対応している（またはワークアラウンドがある）。CIに組み込む際は差分ベースの実行が実質必須
+- すべてのツールが差分ベースの実行量の削減に対応している。CIに組み込む際は差分ベースの実行が実質必須
 - 言語の型システムの強さがmutation testingの効率に直結する。Rustのような強い型システムでは無効なmutantが型チェックで自動排除され、実行時間が短くなる
 
 ## ツール一覧と差分実行・並列実行の対応状況
 
-| ツール                               | 言語       | 差分実行                                                   | 並列実行       |
-| ------------------------------------ | ---------- | ---------------------------------------------------------- | -------------- |
-| :gh-meta[boxed/mutmut]               | Python     | ○ 組み込みインクリメンタル + `--paths-to-mutate`で対象指定 | × 逐次実行のみ |
-| :gh-meta[stryker-mutator/stryker-js] | TypeScript | ○ `--incremental`でJSON差分管理                            | ○              |
-| :gh-meta[sourcefrog/cargo-mutants]   | Rust       | ○ `--in-diff`でdiffファイル指定                            | ○ `-j`フラグ   |
-| :gh-meta[go-gremlins/gremlins]       | Go         | △ git diffとの組み合わせでワークアラウンド                 | ○              |
+| ツール                               | 言語       | 差分実行                                            | 並列実行                 |
+| ------------------------------------ | ---------- | --------------------------------------------------- | ------------------------ |
+| :gh-meta[boxed/mutmut]               | Python     | ○ 組み込みインクリメンタル + モジュール名で対象指定 | ○ `--max-children`フラグ |
+| :gh-meta[stryker-mutator/stryker-js] | TypeScript | ○ `--incremental`でJSON差分管理                     | ○                        |
+| :gh-meta[sourcefrog/cargo-mutants]   | Rust       | ○ `--in-diff`でdiffファイル指定                     | ○ `-j`フラグ             |
+| :gh-meta[go-gremlins/gremlins]       | Go         | ○ `--diff`で比較先のブランチ・コミット指定          | ○                        |
 
 ## Mutation Testing とは
 
@@ -75,8 +75,8 @@ pip install mutmut
 
 ```toml title=pyproject.toml
 [tool.mutmut]
-paths_to_mutate = "src/"
-tests_dir = "tests/"
+source_paths = ["src/"]
+pytest_add_cli_args_test_selection = ["tests/"]
 ```
 
 対象となるコードとテストの例を示します。
@@ -90,7 +90,7 @@ def divide(a: float, b: float) -> float:
 
 ```python title=tests/test_calculator.py
 import pytest
-from src.calculator import divide
+from calculator import divide
 
 
 def test_divide_normal():
@@ -102,10 +102,12 @@ def test_divide_by_zero():
         divide(10, 0)
 ```
 
-mutation testingを実行します。
+importするときに`src.`は付けません。mutmutは`src.`で始まるモジュール名を受け付けず、実行に失敗します。
+
+mutation testingを実行します。引数を省略すると全体が対象になり、`"calculator*"`のようにワイルドカードを渡すと対象を絞れます（mutmut 3.10.0で確認）。
 
 ```bash
-mutmut run --paths-to-mutate src/calculator.py
+mutmut run "calculator*"
 ```
 
 結果を確認します。
@@ -124,14 +126,14 @@ mutmut show <mutant_id>
 
 ### テストフレームワーク連携
 
-mutmutはデフォルトで`pytest`を使用します。`unittest`や他のランナーを使う場合は`runner`設定で指定できます。
+mutmutはテストの実行に`pytest`を使用します。`pytest`に追加の引数を渡したい場合は`pytest_add_cli_args`で指定できます。
 
 `pytest`との連携では、カバレッジ情報を活用した最適化が可能です。`mutate_only_covered_lines`を`true`にすると、テストでカバーされている行のみを変異対象にできます。
 
 ```toml title=pyproject.toml
 [tool.mutmut]
-paths_to_mutate = "src/"
-tests_dir = "tests/"
+source_paths = ["src/"]
+pytest_add_cli_args_test_selection = ["tests/"]
 mutate_only_covered_lines = true
 ```
 
@@ -145,11 +147,13 @@ mutmutはインクリメンタル実行を組み込みでサポートしてい�
 - ソースコードが変更された関数のみを再テストする
 - テストスイートが変更された場合、survivedしたmutantのみを再テストする
 
-CIでの利用では、`--paths-to-mutate`にgit diffで取得した変更ファイルを渡すことで、変更箇所のみを対象にできます。
+CIでの利用では、git diffで取得した変更ファイルをモジュール名に変換して渡すことで、変更したファイルのみを対象にできます。
 
 ```bash
-# 変更されたPythonファイルのみを対象にする
-git diff --name-only origin/main -- '*.py' | xargs -I {} mutmut run --paths-to-mutate {}
+# 変更されたPythonファイルのみを対象にする (src/pkg/util.py -> pkg.util.*)
+git diff --name-only origin/main -- 'src/*.py' \
+  | sed -e 's|^src/||' -e 's|\.py$||' -e 's|/|.|g' -e 's|$|.*|' \
+  | xargs -r mutmut run
 ```
 
 ## TypeScript: StrykerJS
@@ -168,7 +172,7 @@ npm install -D @stryker-mutator/core @stryker-mutator/vitest-runner @stryker-mut
 
 ```json title=stryker.config.json
 {
-  "$schema": "https://raw.githubusercontent.com/stryker-mutator/stryker/master/packages/core/schema/stryker-schema.json",
+  "$schema": "./node_modules/@stryker-mutator/core/schema/stryker-schema.json",
   "testRunner": "vitest",
   "checkers": ["typescript"],
   "tsconfigFile": "tsconfig.json",
@@ -259,9 +263,9 @@ npx stryker run --incremental --force --mutate src/calculator.ts
 
 incrementalモードにおけるテスト変更検出の精度はランナーによって異なります。
 
-- Jest/Mocha/Cucumberではテストの正確な位置まで追跡でき、変更されたテストのみ再実行できる
-- Vitestではテストファイル単位での検出となり、ファイル内の変更があれば全テストが再実行される
-- Karmaではテスト名のみの追跡となり、追加・削除のみ検出可能
+- Jest/Vitest/Cucumberではテストの正確な位置まで追跡でき、変更されたテストのみ再実行できる
+- Mocha/Tapではテストファイル単位での検出となり、ファイル内の変更があれば全テストが再実行される
+- Jasmine/Karmaではテスト名のみの追跡となり、追加・削除のみ検出可能
 
 ## Rust: cargo-mutants
 
@@ -419,14 +423,11 @@ Gremlinsの特徴として、カバレッジ情報を事前に収集し、テス
 
 ### 差分ベースの実行量の削減
 
-Gremlins自体にはStrykerJSのようなincrementalモードや、cargo-mutantsのような`--in-diff`オプションは現時点で組み込まれていません。
-
-v0.6.0で追加された`--exclude-files`フラグを活用し、git diffと組み合わせることでワークアラウンドが可能です。
+Gremlinsは`--diff`オプションで比較先のブランチやコミットを受け取り、変更された箇所のmutantのみを実行できます。差分に含まれないmutantはSkippedとして扱われます。
 
 ```bash
-# 変更されたGoファイルのディレクトリのみを対象にする
-CHANGED_DIRS=$(git diff --name-only origin/main -- '*.go' | xargs -I {} dirname {} | sort -u | sed 's|$|/...|')
-gremlins unleash $CHANGED_DIRS
+# origin/mainからの差分のみをテスト
+gremlins unleash --diff origin/main
 ```
 
 go-mutestingの方はターゲットを引数で柔軟に指定でき、ファイル単位、ディレクトリ単位、パッケージ単位での実行が可能です。
@@ -453,7 +454,7 @@ go-mutestingの方はターゲットを引数で柔軟に指定でき、ファ�
 
 ## 実践: このブログへのStrykerJS導入
 
-このブログ（illumination-k.dev）自体にStrykerJSを導入し、PR単位で品質メトリクスを追跡する仕組みを構築した。現在の数値と構成を紹介する。
+このブログ（illumination-k.dev）自体にStrykerJSを導入し、PR単位で品質メトリクスを追跡する仕組みを構築した。2026年3月時点の数値と構成を紹介する。
 
 ### 構成
 
@@ -465,7 +466,7 @@ go-mutestingの方はターゲットを引数で柔軟に指定でき、ファ�
 
 webパッケージ（Next.jsフロントエンド）はUIコンポーネント中心のためmutation testingの対象外とし、vitestのカバレッジのみ計測している。
 
-### 現在のメトリクス
+### メトリクス（2026年3月時点）
 
 | 指標            | 値         |
 | --------------- | ---------- |
@@ -511,7 +512,7 @@ GitHub Actionsで以下のワークフローを構成した。
 
 Mutation testingは「テストの質をテストする」手法であり、4言語ともツールが存在します。ツールの成熟度にはばらつきがあり、StrykerJS（TypeScript）とmutmut（Python）がエコシステムとして最も充実しています。cargo-mutants（Rust）はRustの型システムとの親和性が高く、ゼロコンフィグで始められる手軽さがあります。Go向けのGremlinsはまだ0.x系ですが、カバレッジベースのフィルタリングなど実用的な機能を備えています。
 
-CIへの組み込みにおいては、差分ベースの実行（StrykerJSの`--incremental`、cargo-mutantsの`--in-diff`、mutmutの`--paths-to-mutate`）が実質的に必須です。フル実行はmainブランチでの定期実行に留め、PRでは変更箇所のみを対象にするのが実用的なアプローチです。
+CIへの組み込みにおいては、差分ベースの実行（StrykerJSの`--incremental`、cargo-mutantsの`--in-diff`、Gremlinsの`--diff`、mutmutのモジュール指定）が実質的に必須です。フル実行はmainブランチでの定期実行に留め、PRでは変更箇所のみを対象にするのが実用的なアプローチです。
 
 ## References
 

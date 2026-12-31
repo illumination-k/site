@@ -7,7 +7,7 @@ category: techblog
 tags:
   - bash
 created_at: "2022-05-20T18:42:50+00:00"
-updated_at: "2022-05-20T18:42:50+00:00"
+updated_at: "2026-12-31T00:00:00+00:00"
 ---
 
 ## TL;DR
@@ -24,7 +24,7 @@ A common output looks like this:
 #|u||g||a|
 -rwxrwxrwx
 drwxrwx---
-|rw-rw----
+lrwxrwxrwx
 ```
 
 ## The First Character
@@ -35,7 +35,7 @@ It indicates the type of the file.
 | ------ | ------------- |
 | -      | File          |
 | d      | Directory     |
-| \|     | Symbolic link |
+| l      | Symbolic link |
 
 ## The Remaining Characters
 
@@ -103,15 +103,15 @@ Each permission has an assigned value. By specifying the sum of these values, yo
 **Examples**
 
 - `-rwxrw-r--`: `chmod 764 file`
-- `-rwxrwxrxw`: `chmod 777 file`
+- `-rwxrwxrwx`: `chmod 777 file`
 - `-rw-rw----`: `chmod 660 file`
 
 Additionally, when specifying SUID, SGID, or the sticky bit, a 4-digit number is used. In this case, the first digit represents the SUID, SGID, or sticky bit value, the second digit is the owner, the third digit is the group, and the fourth digit is the others permission setting.
 
 | Permission     | Value |
 | -------------- | ----- |
-| SUID (s)       | 2     |
-| SGID (s)       | 4     |
+| SUID (s)       | 4     |
+| SGID (s)       | 2     |
 | Sticky bit (t) | 1     |
 
 **Examples**
@@ -126,11 +126,12 @@ Instead of numbers, you specify the target, the action, and the permission to ch
 
 The specification format is as follows:
 
-| Target | Meaning |
-| :----: | ------- |
-|  `u`   | Owner   |
-|  `g`   | Group   |
-|  `a`   | Others  |
+| Target | Meaning                             |
+| :----: | ----------------------------------- |
+|  `u`   | Owner                               |
+|  `g`   | Group                               |
+|  `o`   | Others                              |
+|  `a`   | Everyone (all of `u`, `g`, and `o`) |
 
 | Action | Meaning                         |
 | :----: | ------------------------------- |
@@ -150,7 +151,7 @@ The specification format is as follows:
 
 - Grant execute permission to the owner: `chmod u+x file`
 - Grant execute permission to the owner and group: `chmod u+x,g+x file`
-- Remove execute and write permissions from others: `chmod a-wx file`
+- Remove execute and write permissions from others: `chmod o-wx file` (note that `a-wx` also removes them from the owner)
 - Set SUID: `chmod u+s file`
 - Set SGID: `chmod g+s file`
 - Set sticky bit: `chmod a+t dir`
@@ -194,15 +195,15 @@ Like `chmod`, permissions are specified by the sum of values.
 
 **Examples**
 
-- `-rwxr-xr-x`: `umask 022`
-- `-rw-rw----`: `umask 117`
+- `umask 022`: files get `-rw-r--r--`, directories get `drwxr-xr-x`
+- `umask 117`: files get `-rw-rw----`, directories get `drw-rw----`
 
 ### 2. Specifying with Letters
 
-You can also specify with letters using `umask -S target=permission`. Note that in this case, you are also specifying permissions that will **not be granted**.
+You can also specify with letters using `umask target=permission`. Note that, unlike with numbers, you specify the permissions that **will be granted**. You can check the current setting with `umask -S`.
 
-- `-rwxr-xr-x`: `umask g=x,a=x`
-- `-rw-rw----`: `umask u=x,g=x,a=rwx`
+- Same as `umask 022`: `umask u=rwx,g=rx,o=rx`
+- Same as `umask 117`: `umask u=rw,g=rw,o=`
 
 ## SELinux
 
@@ -222,7 +223,7 @@ SELinux permissions can be checked with `ls -Z` or `ps -Z`.
 | ---------- | --------------------------------------------------------- |
 | Enforcing  | SELinux enabled. Blocks operations that violate rules.    |
 | Permissive | SELinux enabled. Only logs operations that violate rules. |
-| Disable    | SELinux disabled.                                         |
+| Disabled   | SELinux disabled.                                         |
 
 Checking and setting the operation mode:
 
