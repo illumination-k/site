@@ -1,0 +1,45 @@
+name: dependency build
+
+# 依存だけを変えるPRでは web build (Cloudflare Pagesへのデプロイ付き) が動かないため、
+# secretsを渡さず、デプロイもせずに、サイトのビルドとe2eが壊れていないことを確認する
+on:
+  pull_request:
+    paths:
+      - "pnpm-lock.yaml"
+      - "pnpm-workspace.yaml"
+      - ".github/workflows/dependency-build.yaml"
+
+permissions:
+  contents: read
+
+jobs:
+  dependency-build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          lfs: true
+          persist-credentials: false
+
+      - name: install mise
+        uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+
+      - name: install deps
+        run: pnpm install --frozen-lockfile
+
+      - name: build cli
+        run: pnpm cli:build
+
+      - uses: ./.github/actions/setup-playwright # zizmor: ignore[self-repository] local composite action in this repo
+
+      - name: build web
+        run: pnpm web-build
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+
+      - name: run e2e tests
+        run: pnpm --filter web test:e2e

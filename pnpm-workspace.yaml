@@ -26,6 +26,11 @@ overrides:
   "terser@>=5.0.0 <5.51.3": "^5.51.3"
   # semver (stryker instrumenter 経由)
   "semver@>=7.0.0 <7.8.6": "^7.8.6"
+  # GHSA-42h4-gpjh-8xhf / GHSA-67qx-9g9r-35qr (domutils: removeSubsets() / getFeed() のDoS、astro > svgo > css-select 経由)
+  # 修正版は4.x系にしかない。svgoは自前のadapterをcss-selectに渡すため、domutilsの実装は使われない
+  "domutils@>=1.3.0 <4.1.0": "^4.1.2"
+  # GHSA-rx28-c24h-x234 / GHSA-w7p6-25gg-jppr / GHSA-8862-65x6-997w / GHSA-25qv-j4h4-x525 (ws: 複数のDoS、wrangler > miniflare 経由)
+  "ws@>=8.0.0 <8.23.4": "^8.23.4"
 
 # transitive dependencyがgitやtarball URLから解決されることを防止
 # (pnpm 11以降は既定でtrueだが、意図を明示するため残す)
