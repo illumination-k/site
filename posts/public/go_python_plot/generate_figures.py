@@ -2,6 +2,9 @@
 GO Enrichment similarity-based visualization figures.
 Nature guidelines: Arial, 7pt labels, 8pt axis titles, 300 DPI,
 single column 89mm, double column 183mm.
+
+Requires go-basic.obo next to this script. The published figures use 2026-12-28:
+curl -L -o go-basic.obo "https://github.com/geneontology/go-ontology/releases/download/v2026-12-28/go-basic.obo"
 """
 
 import os
@@ -96,18 +99,14 @@ def _save(fig, name):
 
 
 def compute_sim_matrix_wang(go_terms, godag):
-    """Wang graph-based semantic similarity via goatools."""
-    from goatools.semantic import semantic_similarity
+    """Wang graph-based semantic similarity (is_a + part_of) via goatools."""
+    from goatools.semsim.termwise.wang import SsWang
+    wang = SsWang(go_terms, godag, relationships={"part_of"})
     n = len(go_terms)
-    mat = np.zeros((n, n))
+    mat = np.eye(n)
     for i in range(n):
-        for j in range(i, n):
-            if go_terms[i] in godag and go_terms[j] in godag:
-                s = semantic_similarity(go_terms[i], go_terms[j], godag)
-            else:
-                s = 0.0
-            mat[i, j] = s
-            mat[j, i] = s
+        for j in range(i + 1, n):
+            mat[i, j] = mat[j, i] = wang.get_sim(go_terms[i], go_terms[j])
     return mat
 
 
@@ -123,22 +122,6 @@ WONG_COLORS = [
     "#000000",  # black
 ]
 
-def _synthetic_similarity(go_terms, clusters, seed=42):
-    """Generate a plausible similarity matrix when OBO is unavailable.
-    Same-cluster terms get higher similarity."""
-    rng = np.random.default_rng(seed)
-    n = len(go_terms)
-    mat = np.eye(n)
-    for i in range(n):
-        for j in range(i + 1, n):
-            if clusters[i] == clusters[j]:
-                s = rng.uniform(0.4, 0.85)
-            else:
-                s = rng.uniform(0.0, 0.3)
-            mat[i, j] = s
-            mat[j, i] = s
-    return mat
-
 
 def cluster_cmap(clusters):
     unique = sorted(set(clusters))
@@ -152,30 +135,24 @@ def main():
     # --- load data ---
     import io
     df = pl.read_csv(io.StringIO(CSV_TEXT))
+
+    # --- compute similarity matrix ---
+    from goatools.obo_parser import GODag
+    godag = GODag(os.path.join(OUTDIR, "go-basic.obo"), optional_attrs={"relationship"})
+    # obsolete terms are not in the DAG
+    df = df.filter(pl.Series([t in godag for t in df["term"]]))
     go_terms = df["term"].to_list()
+    print("Computing Wang similarity matrix ...")
+    sim_matrix = compute_sim_matrix_wang(go_terms, godag)
+
+    # --- hierarchical clustering from similarity ---
+    Z = linkage(squareform(1 - sim_matrix, checks=False), method="average")
+    clusters = [f"C{c}" for c in fcluster(Z, t=0.8, criterion="distance")]
+    df = df.with_columns(pl.Series("cluster", clusters))
+
     names = df["name"].to_list()
     scores = df["score"].to_list()
     sizes = df["size"].to_list()
-    clusters = df["cluster"].to_list()
-
-    # --- compute similarity matrix ---
-    # Try goatools first; fall back to synthetic similarity if OBO unavailable
-    obo_path = os.path.join(OUTDIR, "go-basic.obo")
-    if os.path.exists(obo_path):
-        from goatools.obo_parser import GODag
-        godag = GODag(obo_path)
-        print("Computing Wang similarity matrix ...")
-        sim_matrix = compute_sim_matrix_wang(go_terms, godag)
-    else:
-        print("go-basic.obo not found, using synthetic similarity ...")
-        sim_matrix = _synthetic_similarity(go_terms, clusters)
-
-    # --- hierarchical clustering from similarity ---
-    dist_condensed = squareform(1 - sim_matrix, checks=False)
-    dist_condensed = np.clip(dist_condensed, 0, None)
-    Z = linkage(dist_condensed, method="average")
-    auto_clusters = fcluster(Z, t=0.7, criterion="distance")
-    auto_labels = [f"C{c}" for c in auto_clusters]
 
     # -----------------------------------------------------------------------
     # 1. Similarity Heatmap  (clustermap)
@@ -194,7 +171,9 @@ def main():
         linecolor="white",
         dendrogram_ratio=(0.12, 0.12),
         cbar_kws={"label": "Wang similarity"},
-        method="average",
+        cbar_pos=(0.82, 0.08, 0.02, 0.15),
+        row_linkage=Z,
+        col_linkage=Z,
     )
     g.ax_heatmap.tick_params(axis="x", labelsize=5, rotation=90)
     g.ax_heatmap.tick_params(axis="y", labelsize=5)
@@ -208,7 +187,7 @@ def main():
     np.fill_diagonal(dist_matrix, 0)
     dist_matrix = np.clip(dist_matrix, 0, None)
 
-    mds = MDS(n_components=2, dissimilarity="precomputed", random_state=42,
+    mds = MDS(n_components=2, metric="precomputed", random_state=42,
               normalized_stress="auto")
     coords = mds.fit_transform(dist_matrix)
 

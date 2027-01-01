@@ -8,9 +8,12 @@ tags:
   - rust
   - python
   - polars
+  - archive
 created_at: "2022-05-20T18:42:50+00:00"
-updated_at: "2022-05-20T18:42:50+00:00"
+updated_at: "2026-12-31T00:00:00+00:00"
 ---
+
+> **この記事はpolars 0.18.0当時の記録です。** 2026年12月時点の最新版は0.55.2で、`groupby`が`group_by`に、`Utf8Type`が`StringType`に変わるなど、APIが大きく変わっています。下のコードの多くは現行版では動きません。今使う場合は[docs.rs](https://docs.rs/polars/latest/polars/)を参照してください。
 
 ## TL;DR
 

@@ -8,7 +8,7 @@ tags:
   - bioinformatics
   - gatk
 created_at: "2022-05-20T18:42:50+00:00"
-updated_at: "2022-05-20T18:42:50+00:00"
+updated_at: "2026-12-31T00:00:00+00:00"
 ---
 
 ## TL;DR
@@ -39,8 +39,8 @@ genomic sequenceと少しRNA-seqのパイプラインは違うので、メモを
 GATKはDockerイメージを公式が配布しているので、それを使います[[参考](https://gatk.broadinstitute.org/hc/en-us/articles/360035889991--How-to-Run-GATK-in-a-Docker-container)]。
 
 ```bash
-docker pull broadinstitute/gatk:4.1.3.0
-docker run --rm -it broadinstitute/gatk:4.1.3.0
+docker pull broadinstitute/gatk:4.7.0.0
+docker run --rm -it broadinstitute/gatk:4.7.0.0
 ```
 
 ### 1. 必要なファイルの準備
@@ -94,7 +94,7 @@ STAR \
     --runMode genomeGenerate \
     --genomeDir hg38_index \
     --genomeFastaFiles Homo_sapiens_assembly38.fasta \
-    --sjdbGTFfile UCSC.hg38.gtf \
+    --sjdbGTFfile UCSC.hg38.gtf
 ```
 
 indexを作るときにGFFも使うとイントロン領域とかを上手く処理してくれるらしいです。なくても大丈夫です。
@@ -110,7 +110,7 @@ STAR --twopassMode Basic \
     --outSAMattrRGline ID:input LB:lib1 PL:illumina SM:input PU:unit3 \
     --outFileNamePrefix output_
 
-samtools index output_Aligned.SortedByCoordinate.out.bam
+samtools index output_Aligned.sortedByCoord.out.bam
 ```
 
 最近のSTARはtwopassModeをBasicにすればtwopassMappingしてくれます。また、GATKを使うためにはRGタグが必要なので適当に付けてます。重要なのはIDだけなので、そこだけサンプルごとに変更しておきましょう。ついでにindexをつけておきます。
@@ -122,7 +122,7 @@ PCR duplicatesを除去します。`picard`を使うのが普通そうです。`
 ```bash
 picard \
     MarkDuplicates \
-    I=$output_Aligned.SortedByCoordinate.out.bam \
+    I=output_Aligned.sortedByCoord.out.bam \
     O=output_mdedup.bam \
     CREATE_INDEX=true \
     VALIDATION_STRINGENCY=SILENT \
@@ -153,7 +153,7 @@ gatk --java-options "-Xmx4G" \
     -I output_split.bam \
     --known-sites Homo_sapiens_assembly38.dbsnp138.vcf.gz \
     --known-sites Homo_sapiens_assembly38.known_indels.vcf.gz \
-    --known-sites Mills_and_1000G_gold_standard.indels.hg38.vcf.gz
+    --known-sites Mills_and_1000G_gold_standard.indels.hg38.vcf.gz \
     -O output_recal.table
 ```
 
@@ -180,9 +180,12 @@ gatk --java-options "-Xmx4G" \
     -R Homo_sapiens_assembly38.fasta \
     -I output_recal.bam \
     -ERC GVCF \
+    --dont-use-soft-clipped-bases \
     --dbsnp Homo_sapiens_assembly38.dbsnp138.vcf.gz \
     -O output.g.vcf
 ```
+
+`--dont-use-soft-clipped-bases`は参考にしたワークフローでも指定されているオプションです。RNA-seqではスプライス部位をまたいだリードの端がソフトクリップされやすく、その塩基を変異検出に使うと偽陽性の原因になるので除外しています。
 
 また、このパイプラインではGVCFファイルを出力します。GVCFファイルは変異が検出されなかった領域の情報を含んだVCFファイルの亜種です。詳しくは[こちら](https://gatk.broadinstitute.org/hc/en-us/articles/360035531812-GVCF-Genomic-Variant-Call-Format)を参照してください。
 
@@ -193,7 +196,7 @@ GVCFファイルのままでもいいですが、基本的に欲しいのは変�
 ```bash
 gatk --java-options "-Xmx4G" \
     GenotypeGVCFs \
-    -R Homo_sapiens_assembly38 \
+    -R Homo_sapiens_assembly38.fasta \
     -V output.g.vcf \
     -O output.vcf
 ```

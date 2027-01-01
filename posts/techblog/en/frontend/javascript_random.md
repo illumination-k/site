@@ -8,7 +8,7 @@ tags:
   - frontend
   - javascript
 created_at: "2022-05-20T18:42:50+00:00"
-updated_at: "2022-05-20T18:42:50+00:00"
+updated_at: "2026-12-31T00:00:00+00:00"
 ---
 
 ## TL;DR
@@ -19,7 +19,7 @@ JavaScript's random functionality is quite inconvenient, so here's a summary of 
 
 ### Math.random
 
-The simplest approach is to use [Math.random](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Math/random). This function generates a random number in the range `[0, 1]`. However, it doesn't allow specifying a seed value, which is a drawback.
+The simplest approach is to use [Math.random](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Math/random). This function generates a random number in the range `[0, 1)` (0 inclusive, 1 exclusive). However, it doesn't allow specifying a seed value, which is a drawback.
 
 ```js
 const rand = Math.random();
@@ -102,6 +102,8 @@ const randomizer = function (max) {
 };
 ```
 
+When you use `XorShift`, don't call `new XorShift()` inside `randomizer`. The seed defaults to `Date.now()`, so recreating the generator on every call returns the same value within the same millisecond, and the shuffle becomes heavily biased.
+
 ### Fisher-Yates Shuffle
 
 ```js
@@ -118,8 +120,9 @@ function fisherYatesShuffle(array, randomizer) {
 	return newArray;
 }
 
+// Create the generator only once, outside the function
+const random = new XorShift(42);
 const randomizer = function (max) {
-	const random = new XorShift();
 	return random.genFromRange(0, max);
 };
 
@@ -127,7 +130,7 @@ let array = [0, 1, 2, 3, 4];
 array = fisherYatesShuffle(array, randomizer);
 
 console.log(array);
-// [ 3, 1, 2, 4, 0 ]
+// [ 4, 1, 3, 2, 0 ]
 ```
 
 ### Durstenfeld's Algorithm
@@ -136,16 +139,17 @@ Almost the same, but:
 
 ```js
 function durstenfeldShuffle(array, randomizer) {
-	for (let i = array.length; i > 1; i--) {
-		let j = randomizer((max = i - 1));
+	for (let i = array.length - 1; i > 0; i--) {
+		const j = randomizer(i);
 		[array[i], array[j]] = [array[j], array[i]];
 	}
 
 	return array;
 }
 
+// Create the generator only once, outside the function
+const random = new XorShift(42);
 const randomizer = function (max) {
-	const random = new XorShift();
 	return random.genFromRange(0, max);
 };
 
@@ -154,7 +158,7 @@ array = durstenfeldShuffle(array, randomizer);
 
 console.log(array);
 
-// [ 0, 3, 4, 2, 1 ]
+// [ 0, 3, 2, 1, 4 ]
 ```
 
 ## References

@@ -11,15 +11,16 @@ tags:
   - observability
   - backend
 created_at: 2026-03-21
-updated_at: 2026-03-21
+updated_at: 2026-12-31
 ---
 
 ## TL;DR
 
 - Azure Application Insights（以下App Insights）はAzure MonitorのAPM機能。Azureでアプリを運用するなら、まず検討すべき監視ツール
-- テレメトリ収集にはAzure Monitor Distro・素のOTel + Collector・ネイティブOTLPの3パターンがあり、ロックイン許容度に応じて選択する
+- テレメトリ収集にはMicrosoft製Distro・素のOTel + Collector・ネイティブOTLPの3パターンがあり、ロックイン許容度に応じて選択する
 - KQLクエリによる柔軟な分析が最大の強みで、障害調査からパフォーマンス分析、ビジネスメトリクスまで対応可能
 - 一方、テレメトリ量に応じた従量課金のため、サンプリングやフィルタリングによるコスト管理が運用上の最重要課題になる
+- Azure Monitor Distroの現行版は、デフォルトで毎秒5トレースまでしか送らない。全数送信や固定レートにするには明示的な設定が必要
 
 この記事では、App Insightsの各機能について公式ドキュメントや事例をサーベイし、導入・運用時に知っておくべきポイントを整理した。セットアップ手順の詳細や各機能の網羅的なリファレンスは扱わない。
 
@@ -54,6 +55,8 @@ Application InsightsはAzure Monitorの一機能で、Webアプリケーショ�
 ### Classic SDKからOpenTelemetryへ
 
 2025年以降、MicrosoftはOpenTelemetryベースのSDKを新規プロジェクトの公式推奨としている。従来のApplication Insights SDK（Classic SDK）は引き続き動作するが、今後の機能追加はOpenTelemetry側に集中する方針。Classic SDKの一部機能（マルチステップ可用性テストなど）はまだ移植されていないものがあるため、移行時は[公式の移行ガイド](https://learn.microsoft.com/en-us/azure/azure-monitor/app/migrate-to-opentelemetry)で差分を確認する必要がある。
+
+なお.NET版のApplication Insights SDKは、3.xで内部実装がOpenTelemetryベースに置き換わった。この記事で「Classic SDK」と呼ぶのは2.x系を指す。3.xは`TelemetryClient`などのAPIの大半を残しているため、2.xからの移行では3.xへの更新が再計装の少ない経路になる。ただし3.xは接続文字列が必須で、未設定だと起動に失敗することがある。
 
 ## Azureサービスとの連携
 
@@ -135,37 +138,47 @@ APIMならではの特徴は以下の通り。
 
 App Insightsにテレメトリを送る方法は複数あり、ベンダーロックインの許容度によって選択が変わる。ここが設計上の重要な分岐点になる。
 
-### パターン1: Azure Monitor Distro（Microsoftの推奨）
+### パターン1: Microsoft OpenTelemetry Distro（Microsoftの推奨）
 
-MicrosoftはAzure Monitor OpenTelemetry Distroを公式推奨している。「Distro」はOpenTelemetryの用語で、ベンダーがOTelコンポーネントをバンドルしてカスタマイズしたパッケージを指す。
+「Distro」はOpenTelemetryの用語で、ベンダーがOTelコンポーネントをバンドルしてカスタマイズしたパッケージを指す。.NET・Node.js・Pythonの新規導入では、Microsoft OpenTelemetry Distroが[公式の推奨](https://learn.microsoft.com/en-us/azure/azure-monitor/app/opentelemetry-enable)になっている。Javaは引き続きAzure Monitor OpenTelemetry Distro（Javaエージェント）を使う。
 
 ```csharp
-// .NET の場合（1行で有効化）
-builder.Services.AddOpenTelemetry().UseAzureMonitor(options =>
+// .NET の場合（Microsoft.OpenTelemetry）
+// 接続文字列は環境変数 APPLICATIONINSIGHTS_CONNECTION_STRING から読まれる
+using Microsoft.OpenTelemetry;
+
+var builder = WebApplication.CreateBuilder(args);
+
+builder.UseMicrosoftOpenTelemetry(options =>
 {
-    options.ConnectionString = "<your-connection-string>";
+    options.Exporters = ExportTarget.AzureMonitor;
 });
 ```
 
 ```typescript
-// Node.js の場合
-import { useAzureMonitor } from "@azure/monitor-opentelemetry";
+// Node.js の場合（@microsoft/opentelemetry）
+import { useMicrosoftOpenTelemetry } from "@microsoft/opentelemetry";
 
-useAzureMonitor({
-	azureMonitorExporterOptions: {
-		connectionString: process.env.APPLICATIONINSIGHTS_CONNECTION_STRING,
+useMicrosoftOpenTelemetry({
+	azureMonitor: {
+		azureMonitorExporterOptions: {
+			connectionString: process.env.APPLICATIONINSIGHTS_CONNECTION_STRING,
+		},
 	},
 });
 ```
 
 ```python
-# Python の場合
-from azure.monitor.opentelemetry import configure_azure_monitor
+# Python の場合（microsoft-opentelemetry）
+# 接続文字列は環境変数 APPLICATIONINSIGHTS_CONNECTION_STRING から読まれる
+from microsoft.opentelemetry import use_microsoft_opentelemetry
 
-configure_azure_monitor(
-    connection_string="<your-connection-string>",
-)
+use_microsoft_opentelemetry(enable_azure_monitor=True)
 ```
+
+以前の推奨だったAzure Monitor OpenTelemetry Distro（`UseAzureMonitor()`や`configure_azure_monitor()`）を使っているアプリは、移行しなくてよい。**2つのDistroを同じアプリで同時に初期化してはいけない。**
+
+また、.NETの新Distroには安定版の1.2.0までサンプリング設定が効かず、全トレースが送信される不具合がある。[CHANGELOG](https://github.com/microsoft/opentelemetry-distro-dotnet/blob/main/CHANGELOG.md)では修正済みだが、2026年12月末時点では未リリース。コストが気になる.NETアプリでは、修正版が出るまでAzure Monitor Distroを使うのが無難だろう。
 
 Distroが素のOTelに対して追加する機能は以下の通り。
 
@@ -177,7 +190,7 @@ Distroが素のOTelに対して追加する機能は以下の通り。
 
 手軽に導入でき、Microsoftのサポートも受けられるのが最大の利点。
 
-**ただし、ベンダーロックインの回避にはならない。** Distroを使うということは、アプリケーションコードに`@azure/monitor-opentelemetry`や`Azure.Monitor.OpenTelemetry.AspNetCore`への依存が入ることを意味する。将来DatadogやGrafana Cloudに乗り換える場合、これらのパッケージの差し替えとコード変更が必要になる。Microsoftは「Our goal is ease-of-use; not vendor-lock」と[主張している](https://devblogs.microsoft.com/dotnet/azure-monitor-opentelemetry-distro/)が、実態として依存は存在する。
+**ただし、ベンダーロックインの回避にはならない。** Distroを使うということは、アプリケーションコードに`@microsoft/opentelemetry`や`Microsoft.OpenTelemetry`への依存が入ることを意味する。新DistroはOTLPでの送信にも対応するため、送信先を増やすだけなら設定で済む。しかしDistro自体をやめる場合は、パッケージの差し替えとコード変更が必要になる。MicrosoftはAzure Monitor Distroの発表時に「Our goal is ease-of-use; not vendor-lock」と[主張している](https://devblogs.microsoft.com/dotnet/azure-monitor-opentelemetry-distro/)が、実態として依存は存在する。
 
 ### パターン2: 素のOpenTelemetry + OTel Collector
 
@@ -238,57 +251,100 @@ receivers:
       grpc:
         endpoint: 0.0.0.0:4317
 
-processors:
-  batch:
-    timeout: 10s
-
 exporters:
-  azuremonitor:
+  azure_monitor: # v0.158.0以前ではazuremonitor
     connection_string: ${APPLICATIONINSIGHTS_CONNECTION_STRING}
 
 service:
   pipelines:
     traces:
       receivers: [otlp]
-      processors: [batch]
-      exporters: [azuremonitor]
+      exporters: [azure_monitor]
     metrics:
       receivers: [otlp]
-      processors: [batch]
-      exporters: [azuremonitor]
+      exporters: [azure_monitor]
+    logs:
+      receivers: [otlp]
+      exporters: [azure_monitor]
 ```
+
+`batch`プロセッサはv0.167.0で非推奨になり、バッチ処理はエクスポーター側で行う形に変わった。`azure_monitor`エクスポーターでは同じv0.167.0からデフォルトで有効になっている。
 
 **注意点として、OTel CollectorのAzure Monitor Exporterはコミュニティメンテナンスであり、Microsoftの公式サポート対象外。** 本番環境で問題が起きた場合に公式サポートを受けられないリスクがある。この点は導入前にチームで合意しておく必要がある。
 
-### パターン3: ネイティブOTLPエンドポイント（プレビュー）
+### パターン3: ネイティブOTLPエンドポイント
 
-2026年時点で、App InsightsへのネイティブOTLPインジェストがLimited Public Previewとして提供されている。これが正式リリースされれば、素のOTel SDKからCollectorを介さず直接App Insightsにデータを送れるようになる。
+Azure MonitorのネイティブOTLPインジェストは、OTel Collectorから送る構成が[2026年6月にGA](https://azure.microsoft.com/updates?id=565090)になった。コミュニティ製のAzure Monitor Exporterを使わず、標準のOTLPエクスポーターで送信できる。
 
-```bash
-# プレビュー機能の有効化
-az feature register --name OtlpApplicationInsights --namespace Microsoft.Insights
+[公式の手順](https://learn.microsoft.com/en-us/azure/azure-monitor/fundamentals/opentelemetry-protocol-ingestion)は以下の通り。
+
+1. Application Insightsリソースの作成時に、「基本」タブの「OTLP support」をオンにする
+2. リソースの概要ページの「OTLP Connection Info」から、トレース・ログ・メトリクスの各エンドポイントURLを控える
+3. 同じ場所に表示されるData Collection Rule（DCR）で、Collectorを動かすマネージドIDに「Monitoring Metrics Publisher」ロールを割り当てる
+4. CollectorにMicrosoft Entra認証とエンドポイントを設定する
+
+```yaml title=otel-collector-config.yaml
+# Collector v0.148.0以降（azure_authの書式がそれ以前と異なる）
+extensions:
+  azure_auth:
+    managed_identity: {}
+    scopes:
+      - https://monitor.azure.com/.default
+
+receivers:
+  otlp:
+    protocols:
+      grpc:
+        endpoint: 0.0.0.0:4317
+
+exporters:
+  otlp_http/azuremonitor:
+    traces_endpoint: "<概要ページのトレース用URL>"
+    logs_endpoint: "<概要ページのログ用URL>"
+    metrics_endpoint: "<概要ページのメトリクス用URL>"
+    auth:
+      authenticator: azure_auth
+    sending_queue:
+      batch: {}
+
+service:
+  extensions: [azure_auth]
+  pipelines:
+    traces:
+      receivers: [otlp]
+      exporters: [otlp_http/azuremonitor]
+    metrics:
+      receivers: [otlp]
+      exporters: [otlp_http/azuremonitor]
+    logs:
+      receivers: [otlp]
+      exporters: [otlp_http/azuremonitor]
 ```
 
-このパターンでは、Microsoft Entra ID認証でOTLP/HTTPエンドポイントに直接送信する。Collectorが不要になるため、インフラの簡素化につながる。ただし、プレビュー段階のため本番利用にはリスクがある。
+App Insightsの画面は、差分（delta）形式かつ指数ヒストグラムのメトリクスを前提にしている。累積形式で届く場合は、Collectorに`cumulativetodelta`プロセッサを加える。
+
+Collectorを自前で立てずに済む経路もある。VMではAzure Monitor Agent、AKSではクラスターのアドオンがOTLPを受け取る。ただしAzure Monitor Agent経由は、Azureの更新情報では[プレビュー](https://azure.microsoft.com/updates?id=560530)のままになっている。
+
+データの格納先も従来と異なる。ログとトレースはLog AnalyticsのOpenTelemetry用テーブルに入り、メトリクスはAzure Monitorワークスペースに入ってPromQLで参照する。後述のKQLは従来のテーブルを前提にしているので、そのまま使えるとは限らない。
 
 ### どのパターンを選ぶべきか
 
-| 判断軸               | Azure Monitor Distro | 素のOTel + Collector    | ネイティブOTLP     |
-| -------------------- | -------------------- | ----------------------- | ------------------ |
-| ベンダーロックイン   | あり（SDK依存）      | なし                    | なし               |
-| セットアップの手軽さ | 非常に簡単           | Collector構築が必要     | 簡単（プレビュー） |
-| 公式サポート         | あり                 | Collectorはコミュニティ | プレビュー         |
-| Live Metrics         | 対応                 | 非対応                  | 未確認             |
-| オフラインリトライ   | 内蔵                 | Collector側で対応       | 不明               |
-| マルチバックエンド   | 追加設定で可能       | Collectorで容易         | 不可               |
+| 判断軸               | Microsoft製Distro | 素のOTel + Collector    | ネイティブOTLP                          |
+| -------------------- | ----------------- | ----------------------- | --------------------------------------- |
+| ベンダーロックイン   | あり（SDK依存）   | なし                    | なし                                    |
+| セットアップの手軽さ | 非常に簡単        | Collector構築が必要     | Collectorか、VM/AKSのエージェントが必要 |
+| 公式サポート         | あり              | Collectorはコミュニティ | 取り込み側はGA。Collectorはコミュニティ |
+| Live Metrics         | 対応              | 非対応                  | 未確認                                  |
+| オフラインリトライ   | 内蔵              | Collector側で対応       | Collector側で対応                       |
+| マルチバックエンド   | 追加設定で可能    | Collectorで容易         | Collectorで容易                         |
 
 実用的な判断基準としては以下のようになる。
 
 - Azureに当面コミットしていて、サポートと手軽さを優先するならDistroが合理的
 - マルチクラウドの可能性があるか、バックエンドの乗り換えを想定するなら素のOTel + Collector
-- サービス数が少なく、将来のOTLP GAを見据えて早期検証したいならネイティブOTLP
+- 素のOTelで計装しつつ、コミュニティ製のAzure Monitor Exporterへの依存を避けたいならネイティブOTLP
 
-いずれのパターンでも、接続文字列は環境変数 `APPLICATIONINSIGHTS_CONNECTION_STRING` に設定し、コード中にはハードコードしない。
+パターン1と2で使う接続文字列は、環境変数 `APPLICATIONINSIGHTS_CONNECTION_STRING` に設定し、コード中にはハードコードしない。
 
 テレメトリの収集方法を決めたら、次はそのデータをどう分析するかが重要になる。
 
@@ -425,8 +481,8 @@ App Insightsを運用する上で、避けて通れないのがコストの問�
 | ------------------------------ | ------------------- | -------------------------------------------------- |
 | インジェスト（従量課金）       | 約$2.30/GB          | 月5GBまで無料                                      |
 | インジェスト（コミットメント） | 約\$1.50〜\$1.96/GB | 100GB/日〜。最大30%割引                            |
-| インタラクティブ保持           | 約$0.10/GB/月       | 最初31日間は無料（App Insightsテーブルは90日無料） |
-| アーカイブ保持                 | 約$0.02/GB/月       | インタラクティブの1/5のコスト                      |
+| 分析保持（旧インタラクティブ） | 約$0.10/GB/月       | 最初31日間は無料（App Insightsテーブルは90日無料） |
+| 長期保持（旧アーカイブ）       | 約$0.02/GB/月       | 分析保持の1/5のコスト                              |
 
 何も考えずにすべてのログを送り、長期間保持すると予想外の請求が来ることがある。実際に、テレメトリを大量に取得しているあるパートナー企業では、Data Collection Rulesやサンプリングを設定しない状態で、大規模顧客1社あたり月額$178に達したケースが[報告されている](https://learn.microsoft.com/en-us/dynamics365/business-central/dev-itpro/administration/telemetry-control-cost)。
 
@@ -443,30 +499,33 @@ OpenTelemetry Distroでは2つのサンプリング戦略を選択できる。
 トレースの一定割合を送信する。0.1なら約10%のトレースがApp Insightsに送られる。
 
 ```csharp
-// .NET — 固定レートサンプリング（10%）
+// .NET（Azure Monitor Distro）— 固定レートサンプリング（10%）
 builder.Services.AddOpenTelemetry().UseAzureMonitor(options =>
 {
     options.ConnectionString = connectionString;
+    options.TracesPerSecond = null; // デフォルトの5.0が残っていると、こちらが優先される
     options.SamplingRatio = 0.1F;
 });
 ```
 
+.NETでは`TracesPerSecond`が`SamplingRatio`より優先される。1.5.0以降はデフォルトが5.0なので、`null`にしないと10%固定にならない。Microsoft OpenTelemetry Distroでは、同じ2つを`options.AzureMonitor`の下に設定する。Node.jsでは`tracesPerSecond: 0`にすると`samplingRatio`が使われる。
+
 ```python
-# Python — 固定レートサンプリング（10%）
+# Python（Azure Monitor Distro）— 固定レートサンプリング（10%）
 configure_azure_monitor(
     connection_string="<connection-string>",
     sampling_ratio=0.1,
 )
 ```
 
-環境変数でも設定できる。コードの変更なしにサンプリング率を変更可能なので、こちらの方が運用しやすい。
+環境変数でも設定できる（Javaは別の設定方法になる）。Python版のMicrosoft OpenTelemetry Distroも、サンプリングはこの環境変数で設定する。コードの変更なしにサンプリング率を変更可能なので、こちらの方が運用しやすい。
 
 ```bash
 export OTEL_TRACES_SAMPLER="microsoft.fixed_percentage"
 export OTEL_TRACES_SAMPLER_ARG="0.1"
 ```
 
-固定レートはコスト予測がしやすいのが利点。たとえば10%に設定すれば、インジェスト量は約1/10になる。複数サービスでサンプリング率を揃えやすいため、マイクロサービス環境での相関分析にも向いている。
+固定レートはコスト予測がしやすいのが利点。たとえば10%に設定すれば、トレースのインジェスト量は約1/10になる。複数サービスでサンプリング率を揃えやすいため、マイクロサービス環境での相関分析にも向いている。
 
 #### レートリミット（Rate-limited）サンプリング
 
@@ -477,7 +536,16 @@ export OTEL_TRACES_SAMPLER="microsoft.rate_limited"
 export OTEL_TRACES_SAMPLER_ARG="5.0"  # 毎秒最大5トレース
 ```
 
-Java（3.4.0以降）とNode.js（1.16.0以降）ではレートリミットがデフォルトで有効化されている。それ以前のバージョンやPython/.NETではデフォルトでサンプリングが無効（全数送信）のため、明示的な設定が必要になる。
+**現在はどの言語でも、毎秒5トレースのレートリミットがデフォルトになっている**（前述の不具合がある.NETの新Distroを除く）。Azure Monitor Distroでは、次のバージョンからこの動作に変わった。
+
+- Java: 3.4.0
+- Node.js: 1.16.0
+- Python: 1.8.6
+- .NET: 1.5.0
+
+それより前のバージョンは全数送信だったため、更新するとトレースが急に減ったように見えることがある。全数送信に戻すには、前述の固定レートの設定で比率を1.0にする。
+
+ログの扱いにも注意が必要。.NETのDistroは、サンプリングで落ちたトレースに属するログもデフォルトで捨てる。残したい場合は`EnableTraceBasedLogsSampler`を`false`にする。Node.jsとPythonでは、この機能はデフォルトで無効になっている。
 
 #### どちらを選ぶか
 
@@ -492,7 +560,7 @@ Java（3.4.0以降）とNode.js（1.16.0以降）ではレートリミットが�
 
 #### Classic SDKのアダプティブサンプリング
 
-Classic SDK（.NET）ではアダプティブサンプリングがデフォルトで有効。トラフィック量に応じてサンプリング率を自動調整する。`MaxTelemetryItemsPerSecond`（デフォルト5）を基準に、サンプリング率が動的に上下する。OpenTelemetry Distroにはアダプティブサンプリングはなく、固定レートまたはレートリミットの2択になる。
+Classic SDK（.NETの2.x系）ではアダプティブサンプリングがデフォルトで有効。トラフィック量に応じてサンプリング率を自動調整する。`MaxTelemetryItemsPerSecond`（デフォルト5）を基準に、サンプリング率が動的に上下する。OpenTelemetry DistroとApplication Insights SDK 3.xにはアダプティブサンプリングがなく、固定レートまたはレートリミットの2択になる。
 
 #### インジェストサンプリング（最終手段）
 
@@ -508,40 +576,40 @@ requests
 | summarize count(), avg(itemCount) by bin(timestamp, 5m)
 ```
 
-### 保持期間（リテンション）: インタラクティブとアーカイブの使い分け
+### 保持期間（リテンション）: 分析保持と長期保持の使い分け
 
 保持期間の設定はコストに直結する。App InsightsのデータはバックエンドのLog Analyticsワークスペースに格納されるため、Log Analyticsのリテンション設定が適用される。
 
-#### インタラクティブ保持とアーカイブ保持
+#### 分析保持と長期保持
 
-2つのティアがあり、コストが5倍異なる。
+2つのティアがあり、コストが5倍異なる。以前はそれぞれインタラクティブ保持、アーカイブ保持と呼ばれていた。
 
-- インタラクティブ保持（約$0.10/GB/月）: 通常のKQLでクエリ可能。App Insightsテーブルは90日間無料
-- アーカイブ保持（約$0.02/GB/月）: 検索ジョブまたはリストア経由でのみアクセス可能。最大12年まで
+- 分析保持（約$0.10/GB/月）: 通常のKQLでクエリ可能。App Insightsテーブルは90日間無料
+- 長期保持（約$0.02/GB/月）: 検索ジョブまたはリストア経由でのみアクセス可能。最大12年まで
 
-たとえばインタラクティブ保持を90日→30日に短縮し、残りをアーカイブに回すだけで、保持コストを**40〜60%削減**できる。
+**保持コストを減らせるのは、分析保持を90日より長くしているテーブルがある場合。** 分析保持を90日に戻し、それ以降を長期保持に回せばよい。App Insightsテーブルは90日まで無料なので、30日などに短縮しても保持コストは変わらない。
 
 #### テーブル別の保持期間設定
 
-すべてのテーブルに同じ保持期間を適用する必要はない。テーブルごとに異なる設定が可能で、データの価値に応じて使い分ける。
+すべてのテーブルに同じ保持期間を適用する必要はない。テーブルごとに異なる設定が可能で、データの価値に応じて使い分ける。無料の90日を基準に、延ばす価値があるテーブルだけを延ばすとよい。
 
-| テーブル            | 推奨インタラクティブ保持 | 推奨アーカイブ | 理由                                       |
-| ------------------- | ------------------------ | -------------- | ------------------------------------------ |
-| requests            | 90日                     | 必要に応じて   | 障害分析・パフォーマンス分析で頻繁に参照   |
-| dependencies        | 30〜60日                 | 不要           | 直近の依存関係パフォーマンスが分かれば十分 |
-| exceptions          | 90日                     | 必要に応じて   | バグ調査で過去の例外パターンを参照         |
-| traces              | 14〜30日                 | 不要           | 詳細ログは短期間で価値が下がる             |
-| performanceCounters | 30日                     | 不要           | トレンド分析には集計済みメトリクスを使う   |
-| customEvents        | 90〜180日                | 長期保存       | ビジネスメトリクスは長期トレンドが重要     |
+| テーブル            | 推奨分析保持   | 推奨長期保持 | 理由                                       |
+| ------------------- | -------------- | ------------ | ------------------------------------------ |
+| requests            | 90日           | 必要に応じて | 障害分析・パフォーマンス分析で頻繁に参照   |
+| dependencies        | 90日（無料枠） | 不要         | 直近の依存関係パフォーマンスが分かれば十分 |
+| exceptions          | 90日           | 必要に応じて | バグ調査で過去の例外パターンを参照         |
+| traces              | 90日（無料枠） | 不要         | 詳細ログは短期間で価値が下がる             |
+| performanceCounters | 90日（無料枠） | 不要         | トレンド分析には集計済みメトリクスを使う   |
+| customEvents        | 90〜180日      | 長期保存     | ビジネスメトリクスは長期トレンドが重要     |
 
-#### アーカイブデータへのアクセス方法
+#### 長期保持データへのアクセス方法
 
-アーカイブされたデータは通常のKQLでは検索できない。アクセスには2つの方法がある。
+長期保持に移ったデータは通常のKQLでは検索できない。アクセスには2つの方法がある。
 
-1. 検索ジョブ: KQLクエリをアーカイブに対して実行し、結果を新しいテーブルに出力する。スキャンしたデータ量に応じた課金が発生する
-2. リストア: アーカイブデータを一時的にインタラクティブ保持に復元する。復元中は通常のKQLでクエリ可能。最低12時間・2TBの課金が発生するため、少量のデータには割高
+1. 検索ジョブ: KQLクエリを長期保持データに対して実行し、結果を新しいテーブルに出力する。スキャンしたデータ量に応じた課金が発生する
+2. リストア: 長期保持データを一時的に復元する。復元中は通常のKQLでクエリ可能。最低12時間・2TBの課金が発生するため、少量のデータには割高
 
-コンプライアンス要件で長期保持が必要だが頻繁にはアクセスしないデータは、アーカイブが最適解になる。
+コンプライアンス要件で長期保持が必要だが頻繁にはアクセスしないデータは、長期保持が最適解になる。
 
 ### フィルタリング: そもそも不要なデータを送らない
 
@@ -623,20 +691,21 @@ union requests, dependencies, exceptions, traces, customEvents
 
 App Insightsは、Azureを主軸にしたアプリケーション運用において、コストパフォーマンスの高いAPMソリューションと言える。KQLによる柔軟な分析・分散トレーシング・AIベースの異常検知が統合的に提供されており、小規模なアプリから大規模なマイクロサービスまで対応できる。
 
-テレメトリ収集の設計が最初の重要な分岐点になる。Azure Monitor Distroは手軽な反面ベンダー依存が入り、素のOTel + Collectorはロックインフリーな反面運用コストが上がる。チームのマルチクラウド戦略やサポート要件に応じて判断したい。
+テレメトリ収集の設計が最初の重要な分岐点になる。Microsoft製Distroは手軽な反面ベンダー依存が入り、素のOTel + Collectorはロックインフリーな反面運用コストが上がる。GAになったネイティブOTLPも、多くの場合はCollectorかエージェントが要る。チームのマルチクラウド戦略やサポート要件に応じて判断したい。
 
 導入にあたっては以下の順序で段階的に進めるのが実践的と考える。
 
 1. テレメトリ収集パターンを決める（Distro / 素のOTel + Collector / ネイティブOTLP）
 2. 基本メトリクス（リクエスト数、エラー率、応答時間）のダッシュボードを作成
-3. サンプリング・日次上限を早い段階で設定し、想定外の課金を防ぐ
+3. デフォルトのサンプリング（毎秒5トレース）で足りるか確認し、日次上限も早い段階で設定して想定外の課金を防ぐ
 4. 障害調査・パフォーマンス分析用のKQLクエリを事前に用意
 5. 階層的なアラート戦略を設計し、段階的に設定
 
 ## 参考リンク
 
 - [Application Insights OpenTelemetry の可観測性の概要 - Microsoft Learn](https://learn.microsoft.com/ja-jp/azure/azure-monitor/app/app-insights-overview)
-- [Application Insights SDK の有効化 - Microsoft Learn](https://learn.microsoft.com/en-us/azure/azure-monitor/app/opentelemetry-enable)
+- [Application InsightsでのOpenTelemetryの有効化 - Microsoft Learn](https://learn.microsoft.com/en-us/azure/azure-monitor/app/opentelemetry-enable)
+- [OTLPの取り込み - Microsoft Learn](https://learn.microsoft.com/en-us/azure/azure-monitor/fundamentals/opentelemetry-protocol-ingestion)
 - [OpenTelemetry on Azure - Microsoft Learn](https://learn.microsoft.com/en-us/azure/azure-monitor/app/opentelemetry)
 - [Announcing Azure Monitor OpenTelemetry Distro - .NET Blog](https://devblogs.microsoft.com/dotnet/azure-monitor-opentelemetry-distro/)
 - [Azure Monitor Exporter - opentelemetry-collector-contrib](https://github.com/open-telemetry/opentelemetry-collector-contrib/blob/main/exporter/azuremonitorexporter/README.md)

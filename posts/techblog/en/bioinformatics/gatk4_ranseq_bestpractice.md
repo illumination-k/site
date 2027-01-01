@@ -8,7 +8,7 @@ tags:
   - bioinformatics
   - gatk
 created_at: "2022-05-20T18:42:50+00:00"
-updated_at: "2022-05-20T18:42:50+00:00"
+updated_at: "2026-12-31T00:00:00+00:00"
 ---
 
 ## TL;DR
@@ -39,8 +39,8 @@ The overall workflow is as follows:
 GATK provides an official Docker image, so we will use that ([reference](https://gatk.broadinstitute.org/hc/en-us/articles/360035889991--How-to-Run-GATK-in-a-Docker-container)).
 
 ```bash
-docker pull broadinstitute/gatk:4.1.3.0
-docker run --rm -it broadinstitute/gatk:4.1.3.0
+docker pull broadinstitute/gatk:4.7.0.0
+docker run --rm -it broadinstitute/gatk:4.7.0.0
 ```
 
 ### 1. Preparing Required Files
@@ -94,7 +94,7 @@ STAR \
     --runMode genomeGenerate \
     --genomeDir hg38_index \
     --genomeFastaFiles Homo_sapiens_assembly38.fasta \
-    --sjdbGTFfile UCSC.hg38.gtf \
+    --sjdbGTFfile UCSC.hg38.gtf
 ```
 
 Including a GFF file when building the index reportedly helps STAR handle intronic regions more effectively. It is not strictly required.
@@ -110,7 +110,7 @@ STAR --twopassMode Basic \
     --outSAMattrRGline ID:input LB:lib1 PL:illumina SM:input PU:unit3 \
     --outFileNamePrefix output_
 
-samtools index output_Aligned.SortedByCoordinate.out.bam
+samtools index output_Aligned.sortedByCoord.out.bam
 ```
 
 Recent versions of STAR support two-pass mapping simply by setting `twopassMode` to `Basic`. Also, since GATK requires RG tags, we add them here with arbitrary values. The important one is `ID`, so make sure to change it for each sample. We also create an index while we are at it.
@@ -122,7 +122,7 @@ We remove PCR duplicates. Using `picard` is the standard approach. You can also 
 ```bash
 picard \
     MarkDuplicates \
-    I=$output_Aligned.SortedByCoordinate.out.bam \
+    I=output_Aligned.sortedByCoord.out.bam \
     O=output_mdedup.bam \
     CREATE_INDEX=true \
     VALIDATION_STRINGENCY=SILENT \
@@ -153,7 +153,7 @@ gatk --java-options "-Xmx4G" \
     -I output_split.bam \
     --known-sites Homo_sapiens_assembly38.dbsnp138.vcf.gz \
     --known-sites Homo_sapiens_assembly38.known_indels.vcf.gz \
-    --known-sites Mills_and_1000G_gold_standard.indels.hg38.vcf.gz
+    --known-sites Mills_and_1000G_gold_standard.indels.hg38.vcf.gz \
     -O output_recal.table
 ```
 
@@ -180,9 +180,12 @@ gatk --java-options "-Xmx4G" \
     -R Homo_sapiens_assembly38.fasta \
     -I output_recal.bam \
     -ERC GVCF \
+    --dont-use-soft-clipped-bases \
     --dbsnp Homo_sapiens_assembly38.dbsnp138.vcf.gz \
     -O output.g.vcf
 ```
+
+`--dont-use-soft-clipped-bases` is also set in the workflow this post is based on. In RNA-seq, the ends of reads that span splice junctions tend to be soft-clipped, and using those bases for variant calling can cause false positives, so we exclude them.
 
 This pipeline outputs a GVCF file. A GVCF file is a variant of the VCF format that includes information about regions where no variants were detected. See [here](https://gatk.broadinstitute.org/hc/en-us/articles/360035531812-GVCF-Genomic-Variant-Call-Format) for details.
 
@@ -193,7 +196,7 @@ While GVCF files are useful, we typically only need the variant data, so we conv
 ```bash
 gatk --java-options "-Xmx4G" \
     GenotypeGVCFs \
-    -R Homo_sapiens_assembly38 \
+    -R Homo_sapiens_assembly38.fasta \
     -V output.g.vcf \
     -O output.vcf
 ```

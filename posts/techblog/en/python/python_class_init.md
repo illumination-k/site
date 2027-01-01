@@ -7,7 +7,7 @@ category: techblog
 tags:
   - python
 created_at: "2022-05-20T18:42:50+00:00"
-updated_at: "2026-03-25T00:00:00+00:00"
+updated_at: "2026-12-31T00:00:00+00:00"
 ---
 
 ## TL;DR
@@ -17,8 +17,8 @@ Python classes have many aspects and can be quite complex, so let me summarize t
 ## Class Creation
 
 - First, the `__new__` method is called, followed by the `__init__` method.
-- In the `__new__` method, class variables are defined. In the `__init__` method, instance variables can be defined.
-- Class variables are variables **accessible by all instances created from the class**, while instance variables are variables **accessible only from each individual instance**.
+- The `__new__` method creates and returns the instance. The `__init__` method receives that instance as `self` and initializes it, for example by defining instance variables.
+- Class variables are defined in the class body (directly under the `class` statement). They are variables **accessible by all instances created from the class**, while instance variables are variables **accessible only from each individual instance**.
 - Class variables can be used even without creating an instance, and methods that use class variables are marked with the `@classmethod` decorator.
 - By convention, the created instance is named `self`, and the class itself is named `cls`.
 
@@ -30,12 +30,14 @@ class Name:
     class_name = None  # Class variable
 
     def __new__(cls, name):
-        print("new:", str(id(cls)))
-        return super().__new__(cls)
+        instance = super().__new__(cls)
+        print("==new==")
+        print("class:", id(cls), "instance:", id(instance))
+        return instance
 
     def __init__(self, name):
         print("==init==")
-        print("id:", str(id(self)), "name:", name)
+        print("self:", id(self), "name:", name)
         self.name = name  # Instance variable
 
     @classmethod
@@ -72,16 +74,17 @@ Next, let's look at the instance creation process.
 john = Name("John")
 mike = Name("mike")
 
-# new: 25652888
+# ==new==
+# class: 385488496 instance: 139656518545632
 # ==init==
-# id: 140347266309760 name: John
-
-# new: 25652888
+# self: 139656518545632 name: John
+# ==new==
+# class: 385488496 instance: 139656515023120
 # ==init==
-# id: 140347266309816 name: mike
+# self: 139656515023120 name: mike
 ```
 
-Looking at the IDs after instance creation, we can see that the ID generated in `__new__` is the same, meaning the class itself is being created. The IDs generated in `__init__` are different, confirming that different instances are being created.
+The ID of the `instance` created by `__new__` matches the ID of the `self` received by `__init__`. So `__new__` creates the instance, and `__init__` only initializes it. The `instance` IDs differ between `John` and `mike`, so each call creates a separate instance. The ID of `cls`, on the other hand, is always the same: `cls` is the `Name` class itself, which was created when the `class` statement ran. The class is not created again each time `__new__` is called.
 
 Let's also verify the behavior when changing class variables.
 
@@ -117,7 +120,7 @@ Use cases for `__new__` include:
    - [\_\_new\_\_, \_\_init\_\_, and Metaclasses](https://qiita.com/FGtatsuro/items/49f907a809e53b874b18)
    - [[python] Basics of Metaprogramming (\_\_init\_\_, \_\_new\_\_, \_\_metaclass\_\_)](https://dackdive.hateblo.jp/entry/2015/08/02/100000)
 
-The official intended use cases appear to be 2 and 3 (Reference: [3. Data Model](https://docs.python.org/ja/3/reference/datamodel.html#basic-customization)).
+The official intended use cases appear to be 2 and 3 (Reference: [3. Data Model](https://docs.python.org/3/reference/datamodel.html#basic-customization)).
 
 > The primary purpose of `__new__()` is to allow subclasses of immutable types (like int, str, tuple) to customize instance creation. It is also commonly overridden in custom metaclasses to customize class creation.
 
@@ -161,9 +164,9 @@ type(A)
 # <class 'type'>
 ```
 
-In other words, normal class creation involves instantiating `type` within `__new__`. The important thing here is that `type` is a `class` (Reference: [Built-in Functions](https://docs.python.org/ja/3/library/functions.html#type)). The relationships around this are well explained in [A Visual Guide to Python's Objects and Classes -- Everything is an Object](https://postd.cc/pythons-objects-and-classes-a-visual-guide/).
+In other words, a `class` statement executes the class body and then calls `type(name, bases, dict)` to create the class (Reference: [3.3.3. Customizing class creation](https://docs.python.org/3/reference/datamodel.html#customizing-class-creation)). A class is an instance of `type`. The important thing here is that `type` itself is also a `class` (Reference: [Built-in Functions](https://docs.python.org/3/library/functions.html#type)). The relationships around this are well explained in [A Visual Guide to Python's Objects and Classes -- Everything is an Object](https://postd.cc/pythons-objects-and-classes-a-visual-guide/).
 
-So, by using a class that inherits from `type` and calling that class within `__new__`, you can dynamically customize class creation. This concept is the metaclass.
+So, if you define a class that inherits from `type` and pass it to `metaclass=` in a `class` statement, that class is called instead of `type`, and you can customize class creation. This concept is the metaclass.
 
 ## Practical Examples of Metaclasses
 

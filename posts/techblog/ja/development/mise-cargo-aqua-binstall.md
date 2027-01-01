@@ -11,7 +11,7 @@ tags:
   - cargo
   - rust
 created_at: 2026-04-17
-updated_at: 2026-04-17
+updated_at: 2026-12-31
 ---
 
 miseの [cargo バックエンド](https://mise.jdx.dev/dev-tools/backends/cargo.html) で `cargo:cargo-nextest` のようにRust製CLIを管理している人は多いと思う。ただ、この素の構成だと裏で `cargo install` がフルビルドを走らせるケースがあり、CIおよびローカル開発のどちらでも無視できない時間を食う。本記事では **aqua バックエンドで `cargo-binstall` を先に入れておき、cargo: 側のツールから `depends` でそれを要求する** という構成で、同じ3ツールの導入時間が170秒から4秒に縮んだ実測を示す。
@@ -21,7 +21,8 @@ miseの [cargo バックエンド](https://mise.jdx.dev/dev-tools/backends/cargo
 - miseの `cargo:` バックエンドは `cargo-binstall` がPATHにあれば自動でそれを使う。無ければフォールバックで `cargo install`（ソースからビルド）になる
 - `cargo-binstall` 自体を `cargo install cargo-binstall` で入れるとそれも遅い。aquaバックエンド経由なら公式Releaseのprebuiltバイナリが降ってきて1秒弱で終わる
 - `mise.toml` で `"aqua:cargo-bins/cargo-binstall"` をツールとして宣言し、cargo: 側の各ツールの `depends` に指定すれば、mise install時に必ずbinstallが先に用意される
-- 今回の環境では `cargo-nextest` + `cargo-audit` + `tokei` の並列mise installが **165.8秒 → 3.9秒**（約42倍）になった
+- mise 2026.7.6以降は、QuickInstall（第三者ビルドのバイナリ）が既定で無効になった。`cargo-audit` や `tokei` も高速化するには `cargo.binstall_quickinstall = true` の設定が必要になる
+- 計測時の環境（mise 2026.4.10）では `cargo-nextest` + `cargo-audit` + `tokei` の並列mise installが **165.8秒 → 3.9秒**（約42倍）になった
 
 ## 背景: mise の cargo バックエンドが遅くなる仕組み
 
@@ -38,7 +39,9 @@ miseには [backends](https://mise.jdx.dev/dev-tools/backends/) という概念�
 
 [cargo-binstall](https://github.com/cargo-bins/cargo-binstall) は、crateに対応するGitHub Releasesのprebuiltバイナリ（`.tar.gz` / `.zip`）を直接拾ってきて `~/.cargo/bin/` に置くツールだ。prebuiltが無いcrateは [QuickInstall](https://github.com/cargo-bins/cargo-quickinstall) という二次配布リポジトリにフォールバックする。どちらも無ければ最終的に `cargo install` に落ちる。
 
-有名なRust CLIはほとんどがcargo-binstallでprebuiltを引けるので、実質「コンパイル不要でインストール」に置き換えられる。miseのcargoバックエンドの設定 `cargo.binstall` は現行のmiseで **既定で `true`** になっており、binstallさえPATHにあれば自動で使う。
+ただし、mise 2026.7.6以降はQuickInstallへのフォールバックが既定で無効になっている。crateの作者が公開しているバイナリだけを使う、という安全側の既定に変わったためだ。QuickInstallも使うには、`cargo.binstall_quickinstall` を `true` にする。
+
+QuickInstallまで許可すれば、有名なRust CLIはほとんどがcargo-binstallでprebuiltを引けるので、実質「コンパイル不要でインストール」に置き換えられる。miseのcargoバックエンドの設定 `cargo.binstall` は現行のmiseで **既定で `true`** になっており、binstallさえPATHにあれば自動で使う。
 
 ### 鶏と卵: cargo-binstall をどう入れるか
 
@@ -61,7 +64,7 @@ miseには [backends](https://mise.jdx.dev/dev-tools/backends/) という概念�
 | 対象ツール     | cargo-nextest 0.9.133, cargo-audit 0.22.1, tokei 14.0.0 |
 | cargo-binstall | 1.18.1（aqua registry から取得）                        |
 
-記事末尾のリンクにあるとおり、本記事のcompanionディレクトリにNix flakeとベンチスクリプトを置いてあるので、手元で再現したい場合はそちらから `nix develop` して `./bench.sh` を叩けば同じ手順を踏める。
+記事末尾のリンクにあるとおり、本記事のcompanionディレクトリにNix flakeとベンチスクリプトを置いてあるので、手元で試したい場合はそちらから `nix develop` して `./bench.sh` を叩けば同じ手順を踏める。flakeのmiseは2026年12月に2026.10.17へ更新したので、上の表の計測時とはバージョンが違う。
 
 ## 設定: mise.toml の書き方
 
@@ -75,16 +78,19 @@ miseには [backends](https://mise.jdx.dev/dev-tools/backends/) という概念�
 
 ::file[./mise-cargo-aqua-binstall/mise.toml]
 
-ポイントは2つある。
+ポイントは3つある。
 
 1. **aqua バックエンドで `cargo-bins/cargo-binstall` を宣言している**。mise組み込みのaqua registry読み込みを使うので、ローカルにaqua CLIを別途入れる必要はない
 2. **各 `cargo:` ツールの `depends` に aqua 側のツールを指定している**。miseは依存順を解決したうえで並列インストールするため、cargo-binstallが確実にcargo: ツールより先に揃う
+3. **`cargo.binstall_quickinstall` で第三者ビルドのバイナリを許可している**。計測時、`cargo-audit` と `tokei` のprebuiltはQuickInstallにしかなかった。mise 2026.7.6以降でこの設定が無いと、こうしたcrateはソースからビルドされる。環境変数なら `MISE_CARGO_BINSTALL_QUICKINSTALL=true` で同じ設定になる
+
+2026年12月時点のmiseは、`mise.toml` にcargo-binstallの宣言があれば、`depends` が無くてもcargo: ツールより先に入れてくれる。上の設定の `depends` は、古いmiseでも同じ順序にするための書き方として残している。
 
 なお `cargo.binstall` は既定で `true` のため、`binstall = true` の明示は不要。古いmiseを使っているなら `mise settings set cargo.binstall true` で有効化しておく。
 
 ## ベンチマーク
 
-両構成それぞれで、3ツールを同時に `mise install` したときのwall clockを計測した。`MISE_DATA_DIR` を毎回別の空ディレクトリに向けて、cratesキャッシュや既存インストールの影響を切っている。pattern (a) についてはbinstallフォールバックを無効化するため `MISE_CARGO_BINSTALL=false` を渡した。
+両構成それぞれで、3ツールを同時に `mise install` したときのwall clockを計測した。`MISE_DATA_DIR` を毎回別の空ディレクトリに向けて、cratesキャッシュや既存インストールの影響を切っている。計測は2026年4月、mise 2026.4.10で行った。当時はQuickInstallが既定で有効だったので、下の結果は現在の `cargo.binstall_quickinstall = true` に相当する。pattern (a) についてはbinstallフォールバックを無効化するため `MISE_CARGO_BINSTALL=false` を渡した。
 
 | 構成                                       | wall clock   | 内訳                                |
 | ------------------------------------------ | ------------ | ----------------------------------- |
@@ -101,7 +107,7 @@ miseには [backends](https://mise.jdx.dev/dev-tools/backends/) という概念�
 - `cargo-nextest` はGitHub Releasesに公式のprebuiltがあるため、そのまま `github.com` から取得（ログに `downloaded from github.com` と出る）
 - `cargo-audit` / `tokei` は公式prebuiltが無く、QuickInstallの二次配布から取得（ログに `downloaded from third-party source QuickInstall` と出る）
 
-QuickInstallはcargo-bins orgが回している公式の二次配布なので信頼できるが、気になる場合は `--strategies crate-meta-data` などで許可するソースを絞る運用もできる。
+QuickInstallはcargo-binstallと同じcargo-bins orgが運営している二次配布だが、crateの作者本人がビルドしたものではない。気になる場合は `cargo.binstall_quickinstall` を設定せず、既定のまま（作者が公開したバイナリだけ）で使うのがよい。その場合、作者がprebuiltを公開していないcrateはソースビルドになる。
 
 ## 落とし穴と注意点
 
@@ -111,7 +117,7 @@ aquaとcargo-binstallの両方がGitHub API / Releasesにアクセスする。�
 
 ### prebuilt が存在しないクレート
 
-全てのcrateがbinstall対応しているわけではない。対応していないcrateを指定した場合、cargo-binstallは最終的に `cargo install` にフォールバックする（つまり遅くなる）。これを強制的に禁止したければ `--strategies crate-meta-data,quick-install`（`compile` を含めない）を渡すか、miseの `cargo.binstall` を `force` にする運用がある。今回の3ツールはすべてprebuiltまたはQuickInstallが利用できるので気にしなくてよかった。
+全てのcrateがbinstall対応しているわけではない。対応していないcrateを指定した場合、miseは `cargo install` に切り替える（つまり遅くなる）。ソースビルドに落ちるより失敗させたい場合は、`mise settings set cargo.binstall_only true`（環境変数なら `MISE_CARGO_BINSTALL_ONLY=true`）を設定する。今回の3ツールはすべてprebuiltまたはQuickInstallが利用できるので気にしなくてよかった。
 
 ### aqua registry の版
 
@@ -126,6 +132,7 @@ aquaとcargo-binstallの両方がGitHub API / Releasesにアクセスする。�
 - miseのcargoバックエンドは **cargo-binstall が PATH にあるかどうか** で体感速度が大きく変わる
 - cargo-binstall自体の投入には **aqua バックエンド**（mise組み込み）が最速で、prebuiltバイナリを直接取ってこられる
 - `mise.toml` の `depends` で順序を宣言しておけば、初回 `mise install` だけで全部がprebuiltで揃う
+- mise 2026.7.6以降でQuickInstallのバイナリも使うなら、`cargo.binstall_quickinstall = true` を足す
 - 実測では3ツールの並列mise installが **42倍高速**。CIのキャッシュミス時や新規開発者のセットアップで効果が大きい
 
 Rust製CLIをmiseで管理している人はとりあえず1行足すだけで恩恵があるので、試してみる価値はあるはず。

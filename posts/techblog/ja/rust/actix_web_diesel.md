@@ -9,7 +9,7 @@ tags:
   - actix-web
   - diesel
 created_at: "2022-05-20T18:42:50+00:00"
-updated_at: "2022-05-20T18:42:50+00:00"
+updated_at: "2026-12-31T00:00:00+00:00"
 ---
 
 ## TL;DR
@@ -17,6 +17,8 @@ updated_at: "2022-05-20T18:42:50+00:00"
 型がほしい、PythonのTypingとかじゃなくて型がほしい。ということでActix-webに入門しています。とりあえず、Dieselを使ってCRUDしてみます。
 
 基本的には、[DieselのGetting Start](https://diesel.rs/guides/getting-started)をActix-webを使って再現する、ということをします。
+
+2026年12月に、記事のコードをactix-web 4とDiesel 2の書き方に更新しました（actix-web 4.25.2、Diesel 2.4.1で動作確認）。初版はactix-web 3とDiesel 1で書いていました。
 
 ## 準備
 
@@ -27,14 +29,12 @@ sudo apt install libpq-dev
 cargo install diesel_cli --no-default-features --features postgres
 ```
 
-Postgresqlを立ち上げます。今回は`docker-compose`を使います。
+Postgresqlを立ち上げます。今回は`docker compose`を使います。
 
 ```yaml title=docker-compose.yaml
-version: "3.0"
-
 services:
   db:
-    image: postgres:11.7
+    image: postgres:17
     container_name: actix_web_crud
     volumes:
       - ./postgres_data:/var/lib/postgresql/data/
@@ -43,7 +43,7 @@ services:
     environment:
       - POSTGRES_USER=postgres
       - POSTGRES_PASSWORD=postgres
-      - POSTGRES_DB=disel_demo
+      - POSTGRES_DB=actix_web_crud
 
 volumes:
   postgres_data: {}
@@ -60,12 +60,12 @@ echo 'DATABASE_URL=postgres://postgres:postgres@localhost/actix_web_crud' >> .en
 ```bash
 cargo new actix-web-crud
 cd actix-web-crud
-docker-compose up -d
+docker compose up -d
 diesel setup
-diesel generate create_posts
+diesel migration generate create_posts
 ```
 
-`migrations/${date}_create_posts`というディレクトリの中に`up.sql`と`down.sql`ができているはずです。`up.sql`がmigration runするときに使われるやつで、`down.sql`がmigration redoするときに使われるやつです。これらを以下のように書き換えます。
+`migrations/${date}_create_posts`というディレクトリの中に`up.sql`と`down.sql`ができているはずです。`up.sql`がmigration runするときに使われるやつで、`down.sql`がmigration revertするときに使われるやつです（redoは両方を使います）。これらを以下のように書き換えます。
 
 ```sql title=up.sql
 CREATE TABLE posts (
@@ -92,12 +92,11 @@ diesel migration run
 
 今回使うものを入れていきます。ORMとしてDieselを、JSONを扱うためにserde類を、エラーハンドリングにanyhowを使っています。
 
-```toml title=Cargo.tml
+```toml title=Cargo.toml
 [dependencies]
-actix-web = "3"
-diesel = { version = "^1.1.0", features = ["postgres", "r2d2"] }
-dotenv = "0.15"
-r2d2 = "0.8"
+actix-web = "4"
+diesel = { version = "2.4", features = ["postgres", "r2d2"] }
+dotenvy = "0.15"
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
 anyhow = "1.0"
@@ -109,7 +108,7 @@ anyhow = "1.0"
 
 ```rust
 use anyhow::Result;
-use actix_web::{get, App, HttpServer, Responder};
+use actix_web::{App, HttpServer, Responder, get};
 
 #[get("/")]
 async fn hello() -> impl Responder {
@@ -118,10 +117,7 @@ async fn hello() -> impl Responder {
 
 #[actix_web::main]
 async fn main() -> Result<()> {
-    HttpServer::new(move || {
-        App::new()
-            .service(hello)
-    })
+    HttpServer::new(|| App::new().service(hello))
     .bind("127.0.0.1:8080")?
     .run()
     .await
@@ -163,10 +159,8 @@ src/
 ```rust title=database.rs
 use anyhow::Result;
 use diesel::pg::PgConnection;
-use diesel::r2d2::{self, ConnectionManager};
-
-use ::r2d2::PooledConnection;
-use dotenv::dotenv;
+use diesel::r2d2::{self, ConnectionManager, PooledConnection};
+use dotenvy::dotenv;
 
 pub type Pool = r2d2::Pool<ConnectionManager<PgConnection>>;
 pub type PooledPgConnection = PooledConnection<ConnectionManager<PgConnection>>;
@@ -191,7 +185,9 @@ modelを書きます。Getで返すときやPostで受け取るときにJSONにS
 
 ```rust title=models.rs
 use crate::schema::posts;
+use diesel::prelude::*;
 use serde::{Deserialize, Serialize};
+
 #[derive(Debug, Serialize, Deserialize, Queryable)]
 pub struct Post {
     pub id: i32,
@@ -201,7 +197,7 @@ pub struct Post {
 }
 
 #[derive(Debug, Insertable, Serialize, Deserialize)]
-#[table_name = "posts"]
+#[diesel(table_name = posts)]
 pub struct NewPost {
     pub title: String,
     pub body: String,
@@ -234,30 +230,29 @@ mod schema;
 
 ### GETとPostの実装
 
-すべてのPostsを返します。dieselはtokioをサポートしてないらしいので、`web::lock`を使っています。
+すべてのPostsを返します。dieselのクエリは同期処理なので、そのまま呼ぶと非同期のworkerを止めてしまいます。そこで`web::block`を使って別のスレッドで実行しています。
+
+Diesel 2では、クエリの実行に`&mut`のconnectionが必要です。また、actix-web 4の`web::block`は、クロージャの戻り値をさらに`Result`で包んで返します。1つ目の`?`でスレッド側のエラーを、2つ目の`?`でDieselのエラーを処理しています。
 
 ```rust title=routes/posts/get.rs
 use crate::database::Pool;
 use crate::models::Post;
 use crate::schema::posts;
-use actix_web::{get, web, HttpResponse};
+use actix_web::error::ErrorInternalServerError;
+use actix_web::{HttpResponse, get, web};
 use diesel::prelude::*;
 
 #[get("/posts")]
-pub async fn index(pool: web::Data<Pool>) -> HttpResponse {
-    let conn = pool
+pub async fn index(pool: web::Data<Pool>) -> actix_web::Result<HttpResponse> {
+    let mut conn = pool
         .get()
         .expect("couldn't get driver connection from pool");
 
-    let results: Vec<Post> = web::block(move || posts::table.load(&conn))
-        .await
-        .map_err(|e| {
-            eprintln!("Error: {}", e);
-            HttpResponse::InternalServerError().finish()
-        })
-        .expect("Error in load posts");
+    let results: Vec<Post> = web::block(move || posts::table.load(&mut conn))
+        .await?
+        .map_err(ErrorInternalServerError)?;
 
-    HttpResponse::Ok().json(results)
+    Ok(HttpResponse::Ok().json(results))
 }
 ```
 
@@ -267,11 +262,12 @@ pub async fn index(pool: web::Data<Pool>) -> HttpResponse {
 use crate::database::{Pool, PooledPgConnection};
 use crate::models::NewPost;
 use crate::schema::posts;
-use actix_web::{post, web, HttpResponse};
+use actix_web::error::ErrorInternalServerError;
+use actix_web::{HttpResponse, post, web};
 use anyhow::Result;
 use diesel::prelude::*;
 
-fn add_post(conn: &PooledPgConnection, new_post: &NewPost) -> Result<()> {
+fn add_post(conn: &mut PooledPgConnection, new_post: &NewPost) -> Result<()> {
     diesel::insert_into(posts::table)
         .values(new_post)
         .execute(conn)?;
@@ -279,39 +275,32 @@ fn add_post(conn: &PooledPgConnection, new_post: &NewPost) -> Result<()> {
 }
 
 #[post("/posts")]
-pub async fn index(pool: web::Data<Pool>, form: web::Json<NewPost>) -> HttpResponse {
-    let conn = pool
+pub async fn index(
+    pool: web::Data<Pool>,
+    form: web::Json<NewPost>,
+) -> actix_web::Result<HttpResponse> {
+    let mut conn = pool
         .get()
         .expect("couldn't get driver connection from pool");
 
-    let new_post = NewPost {
-        title: form.title.clone(),
-        body: form.body.clone(),
-    };
+    let new_post = form.into_inner();
 
-    web::block(move || add_post(&conn, &new_post))
-        .await
-        .map_err(|e| {
-            eprintln!("ERROR: {}", e);
-            HttpResponse::InternalServerError().finish()
-        })
-        .expect("Error in add post");
+    web::block(move || add_post(&mut conn, &new_post))
+        .await?
+        .map_err(ErrorInternalServerError)?;
 
-    eprintln!("Accecpted!");
+    eprintln!("Accepted!");
 
-    HttpResponse::Created().body("Created!")
+    Ok(HttpResponse::Created().body("Created!"))
 }
 ```
 
 `main.rs`を更新します。Routingの追加とデータベースへの接続を行います。
 
 ```rust title=main.rs
-#[macro_use]
-extern crate diesel;
-
 use anyhow::Result;
 
-use actix_web::{get, App, HttpServer, Responder};
+use actix_web::{App, HttpServer, Responder, get, web};
 
 mod database;
 mod models;
@@ -326,10 +315,10 @@ async fn hello() -> impl Responder {
 #[actix_web::main]
 async fn main() -> Result<()> {
     // databaseへの接続
-    let pool = database::establish_connection()?;
+    let pool = web::Data::new(database::establish_connection()?);
     HttpServer::new(move || {
         App::new()
-            .data(pool.clone())
+            .app_data(pool.clone())
             .service(hello)
             .service(routes::posts::get::index)
             .service(routes::posts::post::index)
@@ -355,16 +344,18 @@ curl http://localhost:8080/posts
 
 publish状態を変更するPUTを実装します。簡単のため`/posts/publish/$post_id`でPublish状態になることにします。
 
-`web::Path<T>`は`to_owned`で`T`になります。
+`web::Path<T>`は`into_inner`で`T`になります。
 
 ```rust title=routes/posts/publish.rs
+use crate::database::{Pool, PooledPgConnection};
 use crate::models::Post;
 use crate::schema::posts;
-use actix_web::{put, web, HttpResponse};
+use actix_web::error::ErrorInternalServerError;
+use actix_web::{HttpResponse, put, web};
 use anyhow::Result;
 use diesel::prelude::*;
 
-fn published(conn: &PooledPgConnection, id: i32) -> Result<Post> {
+fn published(conn: &mut PooledPgConnection, id: i32) -> Result<Post> {
     let post: Post = diesel::update(posts::table.find(id))
         .set(posts::published.eq(true))
         .get_result(conn)?;
@@ -373,18 +364,21 @@ fn published(conn: &PooledPgConnection, id: i32) -> Result<Post> {
 }
 
 #[put("/posts/publish/{post_id}")]
-pub async fn index(pool: web::Data<Pool>, post_id: web::Path<i32>) -> HttpResponse {
-    let conn = pool
+pub async fn index(
+    pool: web::Data<Pool>,
+    post_id: web::Path<i32>,
+) -> actix_web::Result<HttpResponse> {
+    let mut conn = pool
         .get()
         .expect("couldn't get driver connection from pool");
 
-    let id = post_id.to_owned();
+    let id = post_id.into_inner();
 
-    let post: Post = web::block(move || published(&conn, id))
-        .await
-        .expect("Error in published");
+    let post: Post = web::block(move || published(&mut conn, id))
+        .await?
+        .map_err(ErrorInternalServerError)?;
 
-    HttpResponse::Ok().body(format!("Published:\n title: {}", post.title))
+    Ok(HttpResponse::Ok().body(format!("Published:\n title: {}", post.title)))
 }
 ```
 
@@ -402,31 +396,35 @@ curl http://localhost:8080/posts
 
 `/posts/$post_id`でDELETEします。
 
-```rust:routes/posts/delete.rs
+```rust title=routes/posts/delete.rs
 use crate::database::{Pool, PooledPgConnection};
 use crate::schema::posts;
-use actix_web::{delete, web, HttpResponse};
+use actix_web::error::ErrorInternalServerError;
+use actix_web::{HttpResponse, delete, web};
 use anyhow::Result;
 use diesel::prelude::*;
 
-fn delete(conn: &PooledPgConnection, id: i32) -> Result<()> {
+fn delete(conn: &mut PooledPgConnection, id: i32) -> Result<()> {
     diesel::delete(posts::table.find(id)).execute(conn)?;
     Ok(())
 }
 
 #[delete("/posts/{post_id}")]
-pub async fn index(pool: web::Data<Pool>, post_id: web::Path<i32>) -> HttpResponse {
-    let conn = pool
+pub async fn index(
+    pool: web::Data<Pool>,
+    post_id: web::Path<i32>,
+) -> actix_web::Result<HttpResponse> {
+    let mut conn = pool
         .get()
         .expect("couldn't get driver connection from pool");
 
-    let id = post_id.to_owned();
+    let id = post_id.into_inner();
 
-    web::block(move || delete(&conn, id))
-        .await
-        .expect("Error in delete");
+    web::block(move || delete(&mut conn, id))
+        .await?
+        .map_err(ErrorInternalServerError)?;
 
-    HttpResponse::Ok().body(format!("Delete: {}", id))
+    Ok(HttpResponse::Ok().body(format!("Delete: {}", id)))
 }
 ```
 
@@ -443,6 +441,6 @@ CRUDの完成です。
 
 ## 終わりに
 
-実装は以下です。もう少し機能が追加されています。
+初版の実装は以下です。もう少し機能が追加されています。バージョンはactix-web 3とDiesel 1のままなので、この記事のコードとは書き方が違います。
 
 ::gh-card[illumination-k/actix-web-crud]

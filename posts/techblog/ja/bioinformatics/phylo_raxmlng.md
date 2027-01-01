@@ -1,6 +1,6 @@
 ---
 uuid: be2a3bba-070f-48fc-bcf2-38331e6a633a
-title: MUSCLE + trimal + RAxML-ng-mpiを使って最尤法で系統解析
+title: MUSCLE + trimal + RAxML-ngを使って最尤法で系統解析
 description: 遺伝子の機能や、進化を考察する上でタンパク質を用いた系統解析は重要な解析手法の一つとして知られている。今回は、MUSCLEを用いてマルチプルアラインメントを作成し、非保存領域をTrimAlで除去したあと、RAxMLを用いて最尤法によって系統解析を行う。
 lang: ja
 category: techblog
@@ -8,7 +8,7 @@ tags:
   - bioinformatics
   - phylogeny
 created_at: "2022-05-20T18:42:50+00:00"
-updated_at: "2022-05-20T18:42:50+00:00"
+updated_at: "2026-12-31T00:00:00+00:00"
 ---
 
 ## TL;DR
@@ -25,13 +25,17 @@ updated_at: "2022-05-20T18:42:50+00:00"
 
 ### 1. Multiple Alignment by MUSCLE
 
-[公式サイト](https://drive5.com/muscle/downloads.htm)からバイナリをダウンロードして使用する。デフォルトが一番精度がいいらしいので([参考](https://drive5.com/muscle/manual/accurate.html))、デフォルトパラメーターでアラインメントを作成した。afaという拡張子はalignment fastaの略でMUSCLEのサイトで使われていたので採用した。
+[公式のリリースページ](https://github.com/rcedgar/muscle/releases)からバイナリをダウンロードして使用する。デフォルトが一番精度がいいらしいので([参考](https://github.com/rcedgar/muscle#readme))、デフォルトパラメーターでアラインメントを作成した。afaという拡張子はalignment fastaの略でMUSCLEのサイトで使われていたので採用した。
 
-`muscle -in seqs.fa -out seqs.afa`
+```bash
+muscle -align seqs.fa -output seqs.afa
+```
+
+これはv5のコマンドで、v3の`-in`、`-out`はv5では使えない（v5.3では`Unknown option in`で止まる）。配列が多くて`-align`では重い場合は、`-align`を`-super5`に変えると大規模データ向けのアルゴリズムになる。
 
 ### 2. 保存されていない配列の除去（trimal)
 
-[github](https://github.com/scapella/trimal)からcloneしてmakeする。
+[github](https://github.com/inab/trimal)からcloneしてmakeする。
 Dockerfileを作成した。
 
 ```docker
@@ -46,7 +50,7 @@ RUN apt-get update && \
 
 WORKDIR /workspace
 
-RUN git clone https://github.com/scapella/trimal.git
+RUN git clone https://github.com/inab/trimal.git
 
 WORKDIR /workspace/trimal/source
 
@@ -57,17 +61,17 @@ WORKDIR /local_volume
 ENV PATH=/workspace/trimal/source:$PATH
 ```
 
-[マニュアル](http://trimal.cgenomics.org/use_of_the_command_line_trimal_v1.2)によると、`trimal -in seqs.afa -out seqs_trim.afa -automated1`を使うのが最尤法に良いらしい。
+[マニュアル](https://trimal.readthedocs.io/en/latest/usage.html)によると、`trimal -in seqs.afa -out seqs_trim.afa -automated1`を使うのが最尤法に良いらしい。
 
 ### 3. RAxML-ngによる系統解析
 
-RAxMLは最近新しくRAxML-ngというversionが公開されているので、これを使った。Dockerfileを以下のように作成した。mpiを使いたかったので、raxml-ng-mpiをダウンロードして使用している。[github](https://github.com/amkozlov/raxml-ng)のREADMEあたりにある。
+RAxMLは最近新しくRAxML-ngというversionが公開されているので、これを使った。Dockerfileは以下のとおりで、[github](https://github.com/amkozlov/raxml-ng)のリリースにあるビルド済みバイナリを使っている（2026年12月時点の最新は2.0.4）。
 
 ```docker
 FROM debian
 
 RUN apt-get update && \
-    apt-get install -y wget unzip build-essential pkg-config make gcc cmake openmpi-doc openmpi-bin libopenmpi-dev && \
+    apt-get install -y ca-certificates wget unzip && \
     apt-get -qq -y autoremove && \
     apt-get autoclean && \
     rm -rf /var/lib/apt/lists/* /var/log/dpkg.log && \
@@ -75,27 +79,29 @@ RUN apt-get update && \
 
 WORKDIR /workspace
 
-RUN wget https://github.com/amkozlov/raxml-ng/releases/download/0.9.0/raxml-ng_v0.9.0_linux_x86_64_MPI.zip && \
-    unzip raxml-ng_v0.9.0_linux_x86_64_MPI.zip
+RUN wget https://github.com/amkozlov/raxml-ng/releases/download/2.0.4/raxml-ng_v2.0.4_linux_x86_64.zip && \
+    unzip raxml-ng_v2.0.4_linux_x86_64.zip
 
-RUN bash install.sh
-
-ENV PATH=/workspace/bin:$PATH
+ENV PATH=/workspace:$PATH
 
 RUN mkdir -p /local_volume
 WORKDIR /local_volume
 ```
 
-`raxml-ng-mpi --msa seqs_trim.afa --all --model LG+G+I --bs-trees 100 --threads 8`
+当初はMPI版（0.9.0）のバイナリを使っていたが、2.0.4のリリースにLinux用のMPI版バイナリはない。1台のマシンで動かすなら、通常版でも`--threads`で並列化できる。複数ノードで計算したい場合は、READMEにあるとおり`cmake -DUSE_MPI=ON ..`でビルドする。
+
+```bash
+raxml-ng --msa seqs_trim.afa --all --model LG+G+I --bs-trees 100 --threads 8
+```
 
 - --msa alignmentファイル
 - --all ML search + bootstrapping
-- --model マニュアルを見ると色々あるが今回はLGを選択。
+- --model マニュアルを見ると色々あるが今回はLGを選択。2.0からは`--model AA`とすると、データに合うモデルを自動で選んでくれる。
   - +G (discrete GAMMA with 4 categories, mean category rates, ML estimate of alpha)
   - +I (ML estimate)
-- --bs-tree Bootstapping num
+- --bs-trees Bootstrapの回数
 
-Bootstrap付きのBestTreeはsupport拡張子のファイル（今回なら`seqs_trim.afa.support`）に保存されています。
+Bootstrap付きのBestTreeはsupport拡張子のファイル（今回なら`seqs_trim.afa.raxml.support`）に保存されています。
 
 ## Reference
 

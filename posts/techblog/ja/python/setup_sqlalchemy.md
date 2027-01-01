@@ -8,7 +8,7 @@ tags:
   - python
   - sqlalchemy
 created_at: "2022-08-08T17:49:14+00:00"
-updated_at: "2022-08-08T17:49:14+00:00"
+updated_at: "2026-12-31T00:00:00+00:00"
 ---
 
 ## TL;DR
@@ -28,45 +28,52 @@ SQLAlchemyは素晴らしいORMですが、`django`等と違ってテストや�
 
 ::gh-card[illumination-k/sqlalchemy-starter]
 
+2026年12月に、SQLAlchemy 2.1の書き方に合わせて記事のコードを更新しました（Python 3.13、SQLAlchemy 2.1.10で動作確認）。上のレポジトリは、初版で使っていたSQLAlchemy 1.4のままです。
+
+SQLAlchemyは2.0で書き方が大きく変わりました。初版のコードにあった`create_engine`の`encoding`、`Base.metadata.bind`、文字列をそのまま渡す`connection.execute`は、2系では使えません。
+
 ## Install
 
 好きなツールを使ってください。最近は`poetry`を使っています。
 
 ```bash
-poetry add "sqlalchemy[mypy]" psycopg2
-poetry add --dev pytest mypy alembic sqlalchemy-utils
+poetry add sqlalchemy "psycopg[binary]"
+poetry add --group dev pytest mypy alembic sqlalchemy-utils
 ```
 
-`pyproject.toml`にmypyのsqlalchemy pluginsを追加します。
-以下のようになります。
+PostgreSQLのドライバには`psycopg`（psycopg 3）を使います。
+
+1.4の頃は、型チェックのためにmypyのプラグイン（`sqlalchemy[mypy]`）が必要でした。2.0からはモデルの型アノテーションがそのまま型チェックに使われ、プラグインは2.1で削除されています。そのため、mypyの設定に追加するものはありません。
+
+`pyproject.toml`は以下のようになります。
 
 ```toml title=pyproject.toml
-[tool.poetry]
+[project]
 name = "sqlalchemy-starter"
 version = "0.1.0"
 description = ""
-authors = ["illumination-k <illumination.k.27@gmail.com>"]
+authors = [{ name = "illumination-k", email = "illumination.k.27@gmail.com" }]
 license = "MIT"
+requires-python = ">=3.11"
+dependencies = [
+    "sqlalchemy (>=2.1.10,<3.0.0)",
+    "psycopg[binary] (>=3.3.11,<4.0.0)",
+]
 
-[tool.poetry.dependencies]
-python = "^3.10"
-SQLAlchemy = {extras = ["mypy"], version = "^1.4.37"}
-psycopg2 = "^2.9.3"
+[dependency-groups]
+dev = [
+    "pytest (>=9.2.0,<10.0.0)",
+    "mypy (>=2.5.0,<3.0.0)",
+    "alembic (>=1.20.1,<2.0.0)",
+    "sqlalchemy-utils (>=0.43.0,<0.44.0)",
+]
 
-[tool.poetry.dev-dependencies]
-pytest = "^7.1.2"
-mypy = "^0.961"
-alembic = "^1.8.0"
-isort = "^5.10.1"
-black = "^22.3.0"
-SQLAlchemy-Utils = "^0.38.2"
+[tool.poetry]
+package-mode = false
 
 [build-system]
-requires = ["poetry-core>=1.0.0"]
+requires = ["poetry-core>=2.0.0,<3.0.0"]
 build-backend = "poetry.core.masonry.api"
-
-[tool.mypy]
-plugins = ["sqlalchemy.ext.mypy.plugin"]
 ```
 
 ## DBのセットアップ
@@ -80,11 +87,9 @@ alembic init migrations
 DBも準備します。`postgresql`を使用します。永続化したい場合はvolumeのコメントアウトを解除してください。
 
 ```yaml title=docker-compose.yaml
-version: "3.0"
-
 services:
   db:
-    image: postgres:11.7
+    image: postgres:17
     container_name: postgres
     # volumes:
     #   - ./postgres_data:/var/lib/postgresql/data
@@ -123,20 +128,22 @@ services:
 
 ## 1. Test環境のセットアップ
 
-まず、全体で使うもの（DBへのURLの取得、`DeclativeMeta`、セッション中のクエリのカウントクラス）を`models/base.py`に置きます。
+まず、全体で使うもの（DBへのURLの取得、`DeclarativeBase`を継承した`Base`、セッション中のクエリのカウントクラス）を`models/base.py`に置きます。
 クエリのカウントはテストで主に使うかと思うので、場所はここじゃないほうがいいかもしれません。
 
 ```python title=models/base.py
-from sqlalchemy import event
-from sqlalchemy.engine import Connection
-from sqlalchemy.ext.declarative import declarative_base
+from typing import Any, Self
+
+from sqlalchemy import Connection, event
+from sqlalchemy.orm import DeclarativeBase
 
 
 def get_postgres_url(database: str = "main", port: str = "5432") -> str:
-    return f"postgresql://postgres:postgres@localhost:{port}/{database}"
+    return f"postgresql+psycopg://postgres:postgres@localhost:{port}/{database}"
 
 
-Base = declarative_base()
+class Base(DeclarativeBase):
+    pass
 
 
 class QueryCounter:
@@ -149,14 +156,14 @@ class QueryCounter:
         self.engine = connection.engine
         self.count = 0
 
-    def callback(self, *args, **kwargs):
+    def callback(self, *args: Any, **kwargs: Any) -> None:
         self.count += 1
 
-    def __enter__(self):
+    def __enter__(self) -> Self:
         event.listen(self.engine, "before_cursor_execute", self.callback)
         return self
 
-    def __exit__(self, *args, **kwargs):
+    def __exit__(self, *args: Any) -> None:
         event.remove(self.engine, "before_cursor_execute", self.callback)
 ```
 
@@ -172,12 +179,11 @@ mysqlの場合は`SET FOREIGN_KEY_CHECKS=0;`を使ってください。
 
 ```python title=tests/conftest.py
 import dataclasses
-from typing import Generator
+from collections.abc import Generator
 
 import pytest
-from sqlalchemy import create_engine
-from sqlalchemy.engine import Connection
-from sqlalchemy.orm import scoped_session, sessionmaker
+from sqlalchemy import Connection, create_engine, text
+from sqlalchemy.orm import Session, scoped_session, sessionmaker
 from sqlalchemy_utils import create_database, database_exists  # type: ignore
 
 from models.base import Base, get_postgres_url
@@ -187,17 +193,15 @@ from models.base import Base, get_postgres_url
 class DBSetting:
     port: str = "5432"
     database: str = "test"
-    encoding: str = "utf-8"
     echo: bool = False
 
 
-def pytest_addoption(parser: pytest.Parser):
+def pytest_addoption(parser: pytest.Parser) -> None:
     """
     コマンドライン上でテストデータベースの設定の上書きができるようにします。
     """
     parser.addoption("--port", action="store", default="5432")
     parser.addoption("--database", action="store", default="test")
-    parser.addoption("--encoding", action="store", default="utf-8")
     parser.addoption("--echo", action="store_true")
 
 
@@ -206,13 +210,12 @@ def db_setting(request: pytest.FixtureRequest) -> DBSetting:
     return DBSetting(
         port=request.config.getoption("--port"),
         database=request.config.getoption("--database"),
-        encoding=request.config.getoption("--encoding"),
         echo=request.config.getoption("--echo"),
     )
 
 
 @pytest.fixture(scope="session")
-def connection(db_setting: DBSetting) -> Connection:
+def connection(db_setting: DBSetting) -> Generator[Connection, None, None]:
     """
     test sessionが開始されると、connectionを作ります。
     test用のデータベースがなければ作成したあと接続します。
@@ -220,14 +223,13 @@ def connection(db_setting: DBSetting) -> Connection:
     TEST_SQLALCHEMY_DATABASE_URL = get_postgres_url(
         port=db_setting.port, database=db_setting.database
     )
-    engine = create_engine(
-        TEST_SQLALCHEMY_DATABASE_URL, encoding=db_setting.encoding, echo=db_setting.echo
-    )
+    engine = create_engine(TEST_SQLALCHEMY_DATABASE_URL, echo=db_setting.echo)
 
     if not database_exists(TEST_SQLALCHEMY_DATABASE_URL):
         create_database(TEST_SQLALCHEMY_DATABASE_URL)
 
-    return engine.connect()
+    with engine.connect() as connection:
+        yield connection
 
 
 @pytest.fixture(scope="session")
@@ -236,75 +238,63 @@ def testdb(connection: Connection) -> Generator[None, None, None]:
     test sessionが開始されると、メタデータ上にあるテーブルの作成を行います。
     test sessionが終了すると、作成されたテーブルをすべて削除します。
     """
-    Base.metadata.bind = connection
-    connection.execute("SET CONSTRAINTS ALL DEFERRED;")
-    Base.metadata.create_all()
+    Base.metadata.create_all(connection)
+    connection.commit()
 
     yield
 
-    Base.metadata.drop_all()
-    connection.execute("SET CONSTRAINTS ALL IMMEDIATE;")
+    connection.execute(text("SET CONSTRAINTS ALL DEFERRED;"))
+    Base.metadata.drop_all(connection)
+    connection.commit()
 
 
 @pytest.fixture(scope="function")
 def test_session(
-    testdb, connection: Connection
-) -> Generator[scoped_session, None, None]:
+    testdb: None, connection: Connection
+) -> Generator[scoped_session[Session], None, None]:
     """
     各テストが開始されるたびにセッションを作成します。
     テストが終了するとロールバックします。
     """
     transaction = connection.begin()
-    yield scoped_session(
-        sessionmaker(autocommit=False, autoflush=False, bind=connection)
-    )
+    session = scoped_session(sessionmaker(autoflush=False, bind=connection))
+    yield session
+    session.remove()
     transaction.rollback()
 ```
 
 ## 2. Model作成
 
 Userが複数Postを持っている普通のブログを想定します。
-dialect, relationには型推論が機能しないので明記する必要があります。あと`UUID(as_uuid=True)`を設定しないと上手く動かないので現状は機械的につけています。
+カラムは、`Mapped[...]`の型アノテーションと`mapped_column`で定義します。`Mapped[str | None]`のように`None`を許すとNULL可のカラムになり、mypyにも同じ型として見えます。relationも`Mapped[list["Post"]]`のように書けば、相手のモデルの型が付きます。
 
 ```python title=models/blog.py
 import uuid
-from typing import List
 
-from sqlalchemy import TEXT, Column, ForeignKey, String
-from sqlalchemy.dialects.postgresql import UUID
-from sqlalchemy.orm import relationship
+from sqlalchemy import TEXT, ForeignKey
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from models.base import Base
 
 
 class User(Base):
     __tablename__ = "user"
-    # as_uuid = Trueが必要
-    # https://stackoverflow.com/questions/47429929/attributeerror-uuid-object-has-no-attribute-replace-when-using-backend-agno
-    id: uuid.UUID = Column(
-        UUID(as_uuid=True), primary_key=True, default=uuid.uuid4
-    )  # dialectには型アノテーションが必要
-    name = Column(String)
+    # Mapped[uuid.UUID]は、PostgreSQLではUUID型になる
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    name: Mapped[str | None]
 
-    posts: List["Post"] = relationship(
-        "Post", back_populates="user"
-    )  # relationにも型アノテーションが必要
+    posts: Mapped[list["Post"]] = relationship(back_populates="user")
 
 
 class Post(Base):
     __tablename__ = "blog"
-    id: uuid.UUID = Column(
-        UUID(as_uuid=True), primary_key=True, default=uuid.uuid4
-    )  # dialectには型アノテーションが必要
-    title = Column(String)
-    text = Column(TEXT)
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    title: Mapped[str | None]
+    # Pythonの型だけでは決まらないDB側の型は、mapped_columnに渡す
+    text: Mapped[str | None] = mapped_column(TEXT)
 
-    user_id: uuid.UUID = Column(
-        UUID(as_uuid=True), ForeignKey("user.id")
-    )  # dialectには型アノテーションが必要
-    user: "User" = relationship(
-        "User", back_populates="posts"
-    )  # relationにも型アノテーションが必要
+    user_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("user.id"))
+    user: Mapped["User | None"] = relationship(back_populates="posts")
 ```
 
 ## 3. Test
